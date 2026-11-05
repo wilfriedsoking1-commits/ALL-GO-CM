@@ -1,0 +1,25 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+# Java / Android
+*.class
+build/
+target/
+out/
+.gradle/
+local.properties
+*.apk
+*.aab
+# IDE
+.idea/
+.vscode/
+*.iml
+# Logs and OS
+*.log
+.DS_Store
+Thumbs.db

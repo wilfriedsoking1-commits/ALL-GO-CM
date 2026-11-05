@@ -1,0 +1,22 @@
+name: Java UDP demo
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  udp-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile network demo
+        run: javac -d network-demo/build network-demo/src/*.java
+      - name: UDP integration smoke test
+        shell: bash
+        run: |
+          java -cp network-demo/build UdpServer 127.0.0.1 50000 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID"' EXIT
+          python3 network-demo/test_smoke.py
