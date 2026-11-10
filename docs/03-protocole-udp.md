@@ -1,3 +1,5 @@
+> Mise à jour du 10 novembre : voir [extension agences et reçus](10-extension-agences-recus.md). Les exclusions antérieures concernées sont remplacées par ce complément.
+
 # Contrat UDP cible — v1
 Ce document décrit le protocole métier à implémenter. La démo PING est volontairement
 plus simple et n’implémente ni JSON ni authentification.
@@ -77,3 +79,4 @@ fiable n’est possible, journal agrégé. Ne pas amplifier des paquets anonymes
 L’adresse IP et le requestId ne prouvent pas l’identité. DTLS doit vérifier le serveur ;
 les sessions applicatives définissent l’utilisateur. Sessions expirantes, aléatoires,
 invalidées à la déconnexion. Reprises bornées et limitation de débit côté serveur.
+
