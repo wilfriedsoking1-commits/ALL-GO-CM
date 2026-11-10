@@ -42,3 +42,5 @@ Voir [intégration authentification](../docs/12-authentification-et-sessions.md)
 mais ne sont pas encore branchées sur un endpoint serveur.
 
 La [preuve DTLS séparée](../dtls/README.md) fournit un canal chiffré expérimental ; elle ne modifie pas automatiquement UdpTransport.
+
+Le [codec JSON séparé](../protocol/README.md) permet maintenant de fournir JsonProtocol::matches au transport ; aucune intégration automatique dans les écrans n’est revendiquée.

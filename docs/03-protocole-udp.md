@@ -1,3 +1,5 @@
+> Contrat désormais testé par le codec protocol/ : voir [bornes et payloads exacts](16-contrat-json-executable.md).
+
 > Mise à jour du 10 novembre : voir [extension agences et reçus](10-extension-agences-recus.md). Les exclusions antérieures concernées sont remplacées par ce complément.
 
 # Contrat UDP cible — v1

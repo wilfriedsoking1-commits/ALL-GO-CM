@@ -32,3 +32,6 @@ dtls/.lab/
 # Python test cache
 __pycache__/
 *.pyc
+
+# JSON protocol dependency cache
+protocol/.deps/

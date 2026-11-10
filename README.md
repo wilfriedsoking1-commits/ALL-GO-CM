@@ -55,3 +55,11 @@ Le module [dtls](dtls/README.md) ajoute 12 scénarios de certificat, chiffrement
 altération et rejeu, ainsi qu’une démo PING chiffrée. Voir
 [les limites d’intégration](docs/14-dtls-integration-et-validation.md). La preuve est
 mono-client Java ; Android, JSON métier et serveur multi-client restent à intégrer.
+
+## Validation complète de la partie autonome
+```powershell
+python scripts/verify_all.py
+```
+Codec JSON strict et assemblage DTLS/login/sessions : [protocol](protocol/README.md).
+Voir le [bilan et passage à l’équipe](docs/17-bilan-autonome-et-passage-equipe.md).
+Les tests utilisent des données fictives ; Android et PostgreSQL ne sont pas validés.
