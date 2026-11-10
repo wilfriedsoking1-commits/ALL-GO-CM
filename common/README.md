@@ -40,3 +40,5 @@ Voir [intégration authentification](../docs/12-authentification-et-sessions.md)
 [réception sécurité](../docs/13-reception-securite.md). Le JSON, DTLS, la BDD et les
 écrans restent des intégrations distinctes. Les sessions existent dans ce module,
 mais ne sont pas encore branchées sur un endpoint serveur.
+
+La [preuve DTLS séparée](../dtls/README.md) fournit un canal chiffré expérimental ; elle ne modifie pas automatiquement UdpTransport.

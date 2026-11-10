@@ -47,5 +47,11 @@ Le nouveau parcours ajoute la recherche géographique, le reçu PDF et l’ouver
 ## Authentification préparée
 Hachage PBKDF2 standard Java, sessions expirantes/révocables, orchestration de connexion,
 quotas bornés et validation GPS : composants serveur testés. Voir
-[guide](docs/12-authentification-et-sessions.md). Aucune protection DTLS ni application
+[guide](docs/12-authentification-et-sessions.md). Une preuve DTLS séparée est disponible ; aucune application
 métier complète n’est encore intégrée.
+
+## Preuve DTLS Java
+Le module [dtls](dtls/README.md) ajoute 12 scénarios de certificat, chiffrement,
+altération et rejeu, ainsi qu’une démo PING chiffrée. Voir
+[les limites d’intégration](docs/14-dtls-integration-et-validation.md). La preuve est
+mono-client Java ; Android, JSON métier et serveur multi-client restent à intégrer.

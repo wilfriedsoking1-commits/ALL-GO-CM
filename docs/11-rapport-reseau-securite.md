@@ -39,3 +39,9 @@ LocationPolicy. 21 scénarios supplémentaires, soit 38 au total. Les composants
 testés indépendamment ; la limitation du premier lot « pas de sessions » est remplacée
 par « sessions fournies, pas encore intégrées au serveur ». Les détails actuels sont
 dans les documents 12 et 13.
+
+## Troisième lot — DTLS Java
+Preuve DTLS 1.2 mono-client séparée dans dtls/, 12 scénarios et démo CLI chiffrée
+réussis localement. Le total atteint 50 scénarios. Les mentions historiques « pas de
+DTLS » ci-dessus décrivent les lots précédents ; le document 14 précise l’état actuel
+et les intégrations Android/multi-client encore absentes.
