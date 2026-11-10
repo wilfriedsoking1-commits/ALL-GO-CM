@@ -32,3 +32,10 @@ M3 : essai DTLS interopérable sur les versions choisies, tests serveur réels, 
 revue des permissions GPS, export du reçu et partage.
 
 Prêt pour revue dans une PR vers dev ; aucune fusion automatique.
+
+## Deuxième lot — composants d’authentification
+Ajout de PasswordHasher, SessionStore, LoginService, FixedWindowRateLimiter et
+LocationPolicy. 21 scénarios supplémentaires, soit 38 au total. Les composants sont
+testés indépendamment ; la limitation du premier lot « pas de sessions » est remplacée
+par « sessions fournies, pas encore intégrées au serveur ». Les détails actuels sont
+dans les documents 12 et 13.

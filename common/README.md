@@ -30,6 +30,13 @@ Ne pas extraire les identifiants avec une expression régulière.
 Voir [guide Android](../docs/09-integration-reseau-android.md) et
 [contrat complémentaire](../docs/10-extension-agences-recus.md).
 
-**Pas de DTLS, de sessions, de JSON métier ou de persistance de réservation ici.**
+**Pas de DTLS, de JSON métier ni de persistance de réservation ici. Les sessions serveur sont fournies comme composants à intégrer.**
 Le filtrage d’adresse ne prouve pas l’identité du serveur. La logique serveur doit
 encore garantir l’idempotence transactionnelle : les retries ne suffisent pas.
+
+## Composants serveur supplémentaires
+PasswordHasher, SessionStore, LoginService, FixedWindowRateLimiter et LocationPolicy.
+Voir [intégration authentification](../docs/12-authentification-et-sessions.md) et
+[réception sécurité](../docs/13-reception-securite.md). Le JSON, DTLS, la BDD et les
+écrans restent des intégrations distinctes. Les sessions existent dans ce module,
+mais ne sont pas encore branchées sur un endpoint serveur.

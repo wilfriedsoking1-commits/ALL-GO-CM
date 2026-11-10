@@ -18,6 +18,9 @@ public final class AccessPolicy {
             this.role = role;
             this.agencyId = agencyId;
         }
+        public String getUserId() { return userId; }
+        public Role getRole() { return role; }
+        public String getAgencyId() { return agencyId; }
     }
 
     public static boolean canManageAgenciesAndRoles(Principal principal) {

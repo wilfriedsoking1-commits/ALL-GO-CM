@@ -43,3 +43,9 @@ Le dépôt distant n’est pas créé par cette archive. Voir `docs/06-demarrage
 ## Livraison réseau et nouveau parcours
 Voir [common](common/README.md), [rapport réseau/sécurité](docs/11-rapport-reseau-securite.md) et [extension agences, reçus et guidage](docs/10-extension-agences-recus.md).
 Le nouveau parcours ajoute la recherche géographique, le reçu PDF et l’ouverture de Maps ; les exclusions précédentes sont remplacées pour ces points.
+
+## Authentification préparée
+Hachage PBKDF2 standard Java, sessions expirantes/révocables, orchestration de connexion,
+quotas bornés et validation GPS : composants serveur testés. Voir
+[guide](docs/12-authentification-et-sessions.md). Aucune protection DTLS ni application
+métier complète n’est encore intégrée.

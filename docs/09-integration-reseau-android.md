@@ -49,8 +49,9 @@ La recherche de référence doit être limitée en débit : un identifiant lisib
 pas un secret d’authentification. Un PDF modifié ne doit jamais valider une réservation.
 
 ## Sécurité avant vrais comptes
-DTLS et certificat serveur validé, hachage des mots de passe, sessions expirantes,
-rate limiting serveur, transactions et idempotence restent à implémenter.
+Le hachage, les sessions et les quotas sont fournis dans common (voir document 12),
+mais doivent être branchés sur le serveur. DTLS, certificat serveur validé, transactions
+et idempotence en BDD restent à implémenter.
 Ne pas activer de comptes réels ni publier ce serveur clair sur Internet.
 
 ## Validation téléphone restante

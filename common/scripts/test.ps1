@@ -8,6 +8,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Java compilation failed" }
     & java -cp common/build cm.allgo.NetworkSecurityTests
     if ($LASTEXITCODE -ne 0) { throw "Network/security tests failed" }
+    & java -cp common/build cm.allgo.SecurityComponentsTests
+    if ($LASTEXITCODE -ne 0) { throw "Security component tests failed" }
 } finally {
     Pop-Location
 }
