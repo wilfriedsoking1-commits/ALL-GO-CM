@@ -1,3 +1,8 @@
 <resources>
     <string name="app_name">ALL GO CM</string>
+    <string name="search_title">Rechercher un départ</string>
+    <string name="hint_from">Ville de départ</string>
+    <string name="hint_to">Destination</string>
+    <string name="hint_date">Date (JJ/MM/AAAA)</string>
+    <string name="btn_search">Rechercher</string>
 </resources>

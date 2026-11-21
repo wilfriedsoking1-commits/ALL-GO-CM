@@ -6,4 +6,5 @@
     </style>
 
     <style name="Theme.ALLGOCM" parent="Base.Theme.ALLGOCM" />
+    <string name="btn_open_search">Rechercher un depart</string>
 </resources>
