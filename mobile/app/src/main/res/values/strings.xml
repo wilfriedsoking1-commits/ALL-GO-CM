@@ -23,4 +23,9 @@
     <string name="ping_unavailable">Serveur non disponible — mode démonstration</string>
     <string name="date_not_specified">Non précisée</string>
     <string name="detail_date">Date : %1$s</string>
+    <string name="server_host_hint">IP du serveur (ex : 192.168.1.10)</string>
+    <string name="ping_sending">PING en cours…</string>
+    <string name="server_connected">Serveur connecté (PONG reçu)</string>
+    <string name="server_host_required">Renseigne l\'IP du serveur pour tester le PING</string>
+    <string name="ping_failed">Serveur non connecté — %1$s</string>
 </resources>

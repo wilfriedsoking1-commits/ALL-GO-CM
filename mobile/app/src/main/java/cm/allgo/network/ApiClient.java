@@ -1,0 +1,222 @@
+package cm.allgo.network;
+
+import android.os.Handler;
+import android.os.Looper;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.IOException;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Client UDP JSON v1, sans dépendance externe.
+ * Le réseau tourne sur un ExecutorService ; le callback est toujours appelé
+ * sur le thread principal (UI).
+ */
+public final class ApiClient {
+
+    public interface Callback {
+        void onResult(ApiResult result);
+    }
+
+    public static final int DEFAULT_PORT = 50000;
+    private static final int MAX_PAYLOAD_BYTES = 1200;
+    private static final long[] RETRY_WAIT_MS = {1000L, 2000L, 4000L};
+    private static final long ABSOLUTE_DEADLINE_MS = 7000L;
+
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+
+    private volatile String host;
+    private volatile int port = DEFAULT_PORT;
+
+    public void configure(String host, int port) {
+        this.host = host;
+        this.port = port;
+    }
+
+    public void ping(Callback callback) {
+        send("PING", new JSONObject(), callback);
+    }
+
+    public void searchOffers(String from, String to, String date, String cursor,
+                             int limit, Callback callback) {
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("mode", "BUS");
+            payload.put("origin", from == null ? "" : from);
+            payload.put("destination", to == null ? "" : to);
+            String isoDate = toIsoDate(date);
+            payload.put("date", isoDate == null ? JSONObject.NULL : isoDate);
+            payload.put("cursor", cursor == null ? JSONObject.NULL : cursor);
+            payload.put("limit", limit);
+        } catch (JSONException e) {
+            deliver(callback, ApiResult.invalidResponse("payload de recherche"));
+            return;
+        }
+        send("SEARCH_OFFERS", payload, callback);
+    }
+
+    /** dd/MM/yyyy -> yyyy-MM-dd ; vide ou "Non précisée" -> null. */
+    static String toIsoDate(String displayDate) {
+        if (displayDate == null) return null;
+        String value = displayDate.trim();
+        if (value.isEmpty() || !value.matches("[0-9/]+")) return null;
+        String[] parts = value.split("/");
+        if (parts.length == 3) {
+            return parts[2] + "-" + pad(parts[1]) + "-" + pad(parts[0]);
+        }
+        if (parts.length == 1 && value.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
+            return value;
+        }
+        return null;
+    }
+
+    private static String pad(String part) {
+        return part.length() == 1 ? "0" + part : part;
+    }
+
+    private void send(String action, JSONObject payload, Callback callback) {
+        final String targetHost = host;
+        final int targetPort = port;
+
+        executor.execute(() -> {
+            ApiResult result;
+            try {
+                result = call(targetHost, targetPort, action, payload);
+            } catch (Exception e) {
+                result = ApiResult.invalidResponse(e.getClass().getSimpleName());
+            }
+            deliver(callback, result);
+        });
+    }
+
+    private ApiResult call(String targetHost, int targetPort, String action, JSONObject payload) {
+        if (targetHost == null || targetHost.trim().isEmpty()) {
+            return ApiResult.error("BAD_HOST", "Adresse du serveur non renseignée");
+        }
+
+        String requestId = UUID.randomUUID().toString();
+        JSONObject envelope = new JSONObject();
+        try {
+            envelope.put("v", 1);
+            envelope.put("requestId", requestId);
+            envelope.put("action", action);
+            envelope.put("sessionToken", JSONObject.NULL);
+            envelope.put("payload", payload);
+        } catch (JSONException e) {
+            return ApiResult.invalidResponse("enveloppe JSON");
+        }
+
+        // Mêmes octets pour les 3 envois : UUID et contenu identiques.
+        byte[] request = envelope.toString().getBytes(StandardCharsets.UTF_8);
+        if (request.length > MAX_PAYLOAD_BYTES) {
+            return ApiResult.error("REQUEST_TOO_LARGE", "Requête supérieure à 1200 octets");
+        }
+
+        final InetAddress address;
+        try {
+            address = InetAddress.getByName(targetHost.trim());
+        } catch (UnknownHostException e) {
+            return ApiResult.error("BAD_HOST", "Adresse du serveur invalide");
+        }
+
+        long absoluteDeadline = System.nanoTime() + ABSOLUTE_DEADLINE_MS * 1_000_000L;
+
+        try (DatagramSocket socket = new DatagramSocket()) {
+            socket.connect(address, targetPort);
+            DatagramPacket requestPacket =
+                    new DatagramPacket(request, request.length, address, targetPort);
+
+            for (int attempt = 0; attempt < RETRY_WAIT_MS.length; attempt++) {
+                long now = System.nanoTime();
+                if (now >= absoluteDeadline) break;
+
+                socket.send(requestPacket);
+
+                long attemptDeadline = Math.min(
+                        now + RETRY_WAIT_MS[attempt] * 1_000_000L,
+                        absoluteDeadline);
+
+                while (System.nanoTime() < attemptDeadline) {
+                    long remainingMs = (attemptDeadline - System.nanoTime()) / 1_000_000L;
+                    socket.setSoTimeout((int) Math.max(1, remainingMs));
+                    byte[] buffer = new byte[MAX_PAYLOAD_BYTES + 1];
+                    DatagramPacket response = new DatagramPacket(buffer, buffer.length);
+                    try {
+                        socket.receive(response);
+                    } catch (SocketTimeoutException e) {
+                        break; // pas de réponse : tentative suivante
+                    }
+
+                    if (response.getLength() > MAX_PAYLOAD_BYTES) {
+                        continue; // datagramme trop grand : abandon silencieux
+                    }
+
+                    String raw = new String(response.getData(), response.getOffset(),
+                            response.getLength(), StandardCharsets.UTF_8);
+                    JSONObject answer;
+                    try {
+                        answer = new JSONObject(raw);
+                    } catch (JSONException e) {
+                        continue; // non corrélé : ignoré sans prolonger le délai
+                    }
+
+                    String answerId = answer.optString("requestId", null);
+                    if (!requestId.equals(answerId)) {
+                        continue; // mauvais identifiant : délai inchangé
+                    }
+
+                    return parseAnswer(answer);
+                }
+            }
+            return ApiResult.timeout();
+        } catch (IOException e) {
+            return ApiResult.timeout();
+        }
+    }
+
+    private static ApiResult parseAnswer(JSONObject answer) {
+        try {
+            if (answer.getInt("v") != 1) {
+                return ApiResult.invalidResponse("version non prise en charge");
+            }
+            if (!answer.has("ok")) {
+                return ApiResult.invalidResponse("champ ok absent");
+            }
+            if (answer.getBoolean("ok")) {
+                JSONObject data = answer.optJSONObject("data");
+                return ApiResult.ok(data == null ? "{}" : data.toString());
+            }
+            JSONObject error = answer.optJSONObject("error");
+            if (error == null) {
+                return ApiResult.invalidResponse("détail d'erreur absent");
+            }
+            return ApiResult.error(
+                    error.optString("code", null),
+                    error.optString("message", null));
+        } catch (JSONException e) {
+            return ApiResult.invalidResponse("structure JSON inattendue");
+        }
+    }
+
+    private void deliver(Callback callback, ApiResult result) {
+        uiHandler.post(() -> {
+            if (callback != null) callback.onResult(result);
+        });
+    }
+
+    /** À appeler depuis onDestroy() pour libérer le thread réseau. */
+    public void shutdown() {
+        executor.shutdownNow();
+    }
+}
