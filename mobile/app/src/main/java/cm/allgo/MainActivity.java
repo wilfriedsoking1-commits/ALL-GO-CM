@@ -47,6 +47,9 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.btnMyBookings).setOnClickListener(v ->
                 startActivity(new Intent(MainActivity.this, MyBookingsActivity.class)));
 
+        findViewById(R.id.btnNearby).setOnClickListener(v ->
+                startActivity(new Intent(MainActivity.this, NearbyAgenciesActivity.class)));
+
         findViewById(R.id.btnPing).setOnClickListener(v -> {
             String host = inputHost.getText().toString().trim();
             if (host.isEmpty()) {

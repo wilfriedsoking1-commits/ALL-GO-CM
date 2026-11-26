@@ -58,4 +58,17 @@
     <string name="share_receipt">Partager le reçu</string>
     <string name="receipt_error">Impossible de générer le reçu : %1$s</string>
     <string name="receipt_title">ALL GO CM — REÇU DE RÉSERVATION</string>
+    <string name="btn_nearby">Agences proches</string>
+    <string name="nearby_title">Agences proches</string>
+    <string name="btn_use_location">Utiliser ma position</string>
+    <string name="hint_city">Ville (ex : Yaoundé)</string>
+    <string name="btn_search_city">Rechercher</string>
+    <string name="location_hint">Autorise la position pour trier les agences, ou saisis une ville.</string>
+    <string name="location_requesting">Recherche de position en cours…</string>
+    <string name="location_found">Position trouvée — agences triées par distance</string>
+    <string name="location_unavailable">Position indisponible — saisis une ville</string>
+    <string name="location_denied">Position refusée — utilise la saisie manuelle</string>
+    <string name="location_rationale">La position sert uniquement à trier les agences. Elle n\'est jamais envoyée.</string>
+    <string name="distance_km">À %1$.1f km</string>
+    <string name="no_agencies">Aucune agence trouvée</string>
 </resources>
