@@ -1,0 +1,71 @@
+package cm.allgo;
+
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
+import android.widget.ListView;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+
+import java.util.List;
+
+import cm.allgo.data.DemoOffers;
+import cm.allgo.model.Offer;
+
+public class ResultsActivity extends AppCompatActivity {
+
+    public static final String EXTRA_FROM = "from";
+    public static final String EXTRA_TO = "to";
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        WindowCompat.enableEdgeToEdge(getWindow());
+        setContentView(R.layout.activity_results);
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
+            return insets;
+        });
+
+        String from = getIntent().getStringExtra(EXTRA_FROM);
+        String to = getIntent().getStringExtra(EXTRA_TO);
+        List<Offer> offers = DemoOffers.search(from, to);
+
+        ListView list = findViewById(R.id.listOffers);
+        list.setAdapter(new OfferAdapter(this, offers));
+    }
+
+    private static class OfferAdapter extends ArrayAdapter<Offer> {
+
+        OfferAdapter(@NonNull android.content.Context context, @NonNull List<Offer> offers) {
+            super(context, 0, offers);
+        }
+
+        @NonNull
+        @Override
+        public View getView(int position, @Nullable View convertView, @NonNull ViewGroup parent) {
+            View view = convertView != null
+                    ? convertView
+                    : LayoutInflater.from(getContext()).inflate(R.layout.item_offer, parent, false);
+            Offer offer = getItem(position);
+            ((TextView) view.findViewById(R.id.textAgency)).setText(offer.getAgencyName());
+            ((TextView) view.findViewById(R.id.textRoute)).setText(
+                    offer.getFrom() + " → " + offer.getTo() + " · " + offer.getDepartureTime());
+            ((TextView) view.findViewById(R.id.textPrice)).setText(
+                    getContext().getString(R.string.price_xaf, offer.getPriceXaf())
+                            + " · "
+                            + getContext().getString(R.string.seats_left, offer.getSeatsLeft()));
+            return view;
+        }
+    }
+}

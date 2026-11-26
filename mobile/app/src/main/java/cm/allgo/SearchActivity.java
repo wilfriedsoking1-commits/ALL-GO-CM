@@ -1,6 +1,9 @@
 package cm.allgo;
 
+import android.content.Intent;
 import android.os.Bundle;
+import android.widget.EditText;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
@@ -19,6 +22,30 @@ public class SearchActivity extends AppCompatActivity {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
             return insets;
+        });
+
+        EditText inputFrom = findViewById(R.id.inputFrom);
+        EditText inputTo = findViewById(R.id.inputTo);
+
+        findViewById(R.id.btnSearch).setOnClickListener(v -> {
+            String from = inputFrom.getText().toString().trim();
+            String to = inputTo.getText().toString().trim();
+            if (from.isEmpty()) {
+                inputFrom.setError(getString(R.string.error_required));
+                inputFrom.requestFocus();
+                Toast.makeText(this, R.string.error_required, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (to.isEmpty()) {
+                inputTo.setError(getString(R.string.error_required));
+                inputTo.requestFocus();
+                Toast.makeText(this, R.string.error_required, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Intent intent = new Intent(SearchActivity.this, ResultsActivity.class);
+            intent.putExtra(ResultsActivity.EXTRA_FROM, from);
+            intent.putExtra(ResultsActivity.EXTRA_TO, to);
+            startActivity(intent);
         });
     }
 }

@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ALL GO CM</string>
     <string name="search_title">Rechercher un départ</string>
@@ -5,4 +6,10 @@
     <string name="hint_to">Destination</string>
     <string name="hint_date">Date (JJ/MM/AAAA)</string>
     <string name="btn_search">Rechercher</string>
+    <string name="btn_open_search">Rechercher un départ</string>
+    <string name="results_title">Résultats</string>
+    <string name="demo_notice">Données de démonstration (fictives)</string>
+    <string name="price_xaf">%1$d XAF</string>
+    <string name="seats_left">%1$d places</string>
+    <string name="error_required">Champ obligatoire</string>
 </resources>
