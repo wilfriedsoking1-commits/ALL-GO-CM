@@ -18,4 +18,7 @@
     <string name="detail_time">Heure : %1$s</string>
     <string name="detail_price">Prix : %1$d XAF</string>
     <string name="detail_seats">Places : %1$d</string>
+    <string name="btn_ping">PING</string>
+    <string name="server_status">Serveur : non connecté (mode démonstration)</string>
+    <string name="ping_unavailable">Serveur non disponible — mode démonstration</string>
 </resources>

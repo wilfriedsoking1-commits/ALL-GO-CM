@@ -2,6 +2,7 @@ package cm.allgo;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
@@ -24,5 +25,8 @@ public class MainActivity extends AppCompatActivity {
 
         findViewById(R.id.btnOpenSearch).setOnClickListener(v ->
                 startActivity(new Intent(MainActivity.this, SearchActivity.class)));
+
+        findViewById(R.id.btnPing).setOnClickListener(v ->
+                Toast.makeText(this, R.string.ping_unavailable, Toast.LENGTH_SHORT).show());
     }
 }
