@@ -36,4 +36,17 @@
     <string name="btn_retry">Réessayer</string>
     <string name="btn_use_demo">Voir les offres de démonstration</string>
     <string name="btn_load_more">Charger plus</string>
+    <string name="booking_title">Réserver</string>
+    <string name="booking_notice">Réservation de démonstration (fictive)</string>
+    <string name="btn_book">Réserver</string>
+    <string name="btn_check_status">Vérifier le statut</string>
+    <string name="booking_sending">Envoi de la demande en cours…</string>
+    <string name="booking_pending">Une demande est en attente : vérifie le statut avant d\'en créer une autre.</string>
+    <string name="booking_unknown">Résultat inconnu (%1$s) — la réservation n\'est pas annulée, vérifie le statut.</string>
+    <string name="confirmation_title">Confirmation</string>
+    <string name="confirmation_message">Réservation confirmée</string>
+    <string name="confirmation_ref">Référence : %1$s</string>
+    <string name="confirmation_request_id">Identifiant de demande : %1$s</string>
+    <string name="btn_done">Terminer</string>
+    <string name="booking_simulate_lost">Simuler une réponse perdue (test)</string>
 </resources>

@@ -1,5 +1,6 @@
 package cm.allgo;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.widget.TextView;
 
@@ -50,5 +51,17 @@ public class DetailActivity extends AppCompatActivity {
                 getString(R.string.detail_price, price));
         ((TextView) findViewById(R.id.textDetailSeats)).setText(
                 getString(R.string.detail_seats, seats));
+
+        findViewById(R.id.btnBook).setOnClickListener(v -> {
+            Intent intent = new Intent(DetailActivity.this, BookingActivity.class);
+            intent.putExtra(BookingActivity.EXTRA_AGENCY, agency);
+            intent.putExtra(BookingActivity.EXTRA_FROM, from);
+            intent.putExtra(BookingActivity.EXTRA_TO, to);
+            intent.putExtra(BookingActivity.EXTRA_DATE, date);
+            intent.putExtra(BookingActivity.EXTRA_TIME, time);
+            intent.putExtra(BookingActivity.EXTRA_PRICE, price);
+            intent.putExtra(BookingActivity.EXTRA_SEATS, seats);
+            startActivity(intent);
+        });
     }
 }

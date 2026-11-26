@@ -1,0 +1,59 @@
+package cm.allgo.booking;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+
+import java.util.Locale;
+
+/**
+ * Réservations FICTIVES, stockées localement.
+ * Un même UUID ne crée qu'une seule réservation : la reprise est idempotente.
+ */
+public final class DemoBookingService implements BookingService {
+
+    private static final String PREFS = "allgo_demo_bookings";
+    private static final String PREFIX = "booking_";
+    private static final long FAKE_DELAY_MS = 700L;
+
+    private final SharedPreferences prefs;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+
+    public DemoBookingService(Context context) {
+        prefs = context.getApplicationContext()
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    @Override
+    public void createBooking(BookingRequest request, boolean simulateLostResponse,
+                              Callback callback) {
+        ui.postDelayed(() -> {
+            String requestId = request.getRequestId();
+            String bookingId = prefs.getString(PREFIX + requestId, null);
+            if (bookingId == null) {
+                bookingId = "RES-DEMO-" + requestId.substring(0, 8).toUpperCase(Locale.US);
+                prefs.edit().putString(PREFIX + requestId, bookingId).apply();
+            }
+            if (simulateLostResponse) {
+                // La réservation existe mais la réponse est perdue : jamais « échoué ».
+                callback.onResult(BookingResult.unknown("réponse perdue"));
+            } else {
+                callback.onResult(BookingResult.confirmed(bookingId));
+            }
+        }, FAKE_DELAY_MS);
+    }
+
+    @Override
+    public void checkStatus(String requestId, Callback callback) {
+        ui.postDelayed(() -> {
+            String bookingId = prefs.getString(PREFIX + requestId, null);
+            if (bookingId != null) {
+                callback.onResult(BookingResult.confirmed(bookingId));
+            } else {
+                // NOT_FOUND n'est pas une preuve d'échec : on garde le même UUID.
+                callback.onResult(BookingResult.unknown("statut non trouvé"));
+            }
+        }, FAKE_DELAY_MS);
+    }
+}
