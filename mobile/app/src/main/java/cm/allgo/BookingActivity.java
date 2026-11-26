@@ -14,6 +14,10 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import org.json.JSONException;
+
+import cm.allgo.booking.BookingHistoryStore;
+import cm.allgo.booking.BookingRecord;
 import cm.allgo.booking.BookingRequest;
 import cm.allgo.booking.BookingRequestStore;
 import cm.allgo.booking.BookingResult;
@@ -114,6 +118,21 @@ public class BookingActivity extends AppCompatActivity {
 
     private void handle(BookingResult result) {
         if (result.getStatus() == BookingResult.Status.CONFIRMED) {
+            BookingRecord record = new BookingRecord(
+                    result.getBookingId(),
+                    requestId,
+                    offer.getAgencyName(),
+                    offer.getFrom(),
+                    offer.getTo(),
+                    offer.getDate(),
+                    offer.getDepartureTime(),
+                    offer.getPriceXaf(),
+                    offer.getSeatsLeft());
+            try {
+                new BookingHistoryStore(this).save(record);
+            } catch (JSONException e) {
+                textStatus.setText(R.string.booking_history_error);
+            }
             store.markResolved();
             goToConfirmation(result.getBookingId());
         } else {

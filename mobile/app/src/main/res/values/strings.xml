@@ -49,4 +49,13 @@
     <string name="confirmation_request_id">Identifiant de demande : %1$s</string>
     <string name="btn_done">Terminer</string>
     <string name="booking_simulate_lost">Simuler une réponse perdue (test)</string>
+    <string name="booking_history_error">Réservation confirmée mais historique non enregistré</string>
+    <string name="btn_my_bookings">Mes réservations</string>
+    <string name="my_bookings_title">Mes réservations</string>
+    <string name="empty_bookings">Aucune réservation pour le moment. Réserve depuis le détail d\'une offre.</string>
+    <string name="ticket_title">Billet</string>
+    <string name="btn_share_receipt">Partager le reçu PDF</string>
+    <string name="share_receipt">Partager le reçu</string>
+    <string name="receipt_error">Impossible de générer le reçu : %1$s</string>
+    <string name="receipt_title">ALL GO CM — REÇU DE RÉSERVATION</string>
 </resources>
