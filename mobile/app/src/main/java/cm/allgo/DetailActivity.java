@@ -1,0 +1,50 @@
+package cm.allgo;
+
+import android.os.Bundle;
+import android.widget.TextView;
+
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+
+public class DetailActivity extends AppCompatActivity {
+
+    public static final String EXTRA_AGENCY = "agency";
+    public static final String EXTRA_FROM = "from";
+    public static final String EXTRA_TO = "to";
+    public static final String EXTRA_TIME = "time";
+    public static final String EXTRA_PRICE = "price";
+    public static final String EXTRA_SEATS = "seats";
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        WindowCompat.enableEdgeToEdge(getWindow());
+        setContentView(R.layout.activity_detail);
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
+            return insets;
+        });
+
+        String agency = getIntent().getStringExtra(EXTRA_AGENCY);
+        String from = getIntent().getStringExtra(EXTRA_FROM);
+        String to = getIntent().getStringExtra(EXTRA_TO);
+        String time = getIntent().getStringExtra(EXTRA_TIME);
+        int price = getIntent().getIntExtra(EXTRA_PRICE, 0);
+        int seats = getIntent().getIntExtra(EXTRA_SEATS, 0);
+
+        ((TextView) findViewById(R.id.textDetailAgency)).setText(
+                getString(R.string.detail_agency, agency));
+        ((TextView) findViewById(R.id.textDetailRoute)).setText(
+                getString(R.string.detail_route, from, to));
+        ((TextView) findViewById(R.id.textDetailTime)).setText(
+                getString(R.string.detail_time, time));
+        ((TextView) findViewById(R.id.textDetailPrice)).setText(
+                getString(R.string.detail_price, price));
+        ((TextView) findViewById(R.id.textDetailSeats)).setText(
+                getString(R.string.detail_seats, seats));
+    }
+}

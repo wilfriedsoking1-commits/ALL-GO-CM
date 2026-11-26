@@ -1,5 +1,6 @@
 package cm.allgo;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -43,6 +44,17 @@ public class ResultsActivity extends AppCompatActivity {
 
         ListView list = findViewById(R.id.listOffers);
         list.setAdapter(new OfferAdapter(this, offers));
+        list.setOnItemClickListener((parent, view, position, id) -> {
+            Offer offer = offers.get(position);
+            Intent intent = new Intent(ResultsActivity.this, DetailActivity.class);
+            intent.putExtra(DetailActivity.EXTRA_AGENCY, offer.getAgencyName());
+            intent.putExtra(DetailActivity.EXTRA_FROM, offer.getFrom());
+            intent.putExtra(DetailActivity.EXTRA_TO, offer.getTo());
+            intent.putExtra(DetailActivity.EXTRA_TIME, offer.getDepartureTime());
+            intent.putExtra(DetailActivity.EXTRA_PRICE, offer.getPriceXaf());
+            intent.putExtra(DetailActivity.EXTRA_SEATS, offer.getSeatsLeft());
+            startActivity(intent);
+        });
     }
 
     private static class OfferAdapter extends ArrayAdapter<Offer> {
