@@ -28,4 +28,12 @@
     <string name="server_connected">Serveur connecté (PONG reçu)</string>
     <string name="server_host_required">Renseigne l\'IP du serveur pour tester le PING</string>
     <string name="ping_failed">Serveur non connecté — %1$s</string>
+    <string name="server_notice">Données du serveur</string>
+    <string name="loading_offers">Recherche des offres en cours…</string>
+    <string name="results_error">Impossible de charger les offres : %1$s</string>
+    <string name="error_mapping">Réponse du serveur inattendue</string>
+    <string name="no_offers">Aucune offre disponible</string>
+    <string name="btn_retry">Réessayer</string>
+    <string name="btn_use_demo">Voir les offres de démonstration</string>
+    <string name="btn_load_more">Charger plus</string>
 </resources>
