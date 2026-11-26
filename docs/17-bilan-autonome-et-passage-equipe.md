@@ -6,13 +6,15 @@
 | Transport et droits | UDP borné, reprises, annulation, isolation utilisateur/agence |
 | Authentification préparée | Hachage, sessions, login, quotas, validation GPS |
 | Canal chiffré | DTLS mono-client, certificat et identité DNS validés |
-| Contrat de messages | Codec JSON strict, payloads de 20 actions, réponses corrélées |
+| Contrat de messages | Codec JSON strict, payloads de 26 actions (contrat v2 agences), réponses corrélées |
 | Test d’assemblage | DTLS → JSON → login → session → accès autorisé/refusé → logout |
 | Garde-fous Git | Contrôle des exclusions de secrets, clés et caches ; tests négatifs |
 | Vérification reproductible | Une commande Python, CI Linux et Windows sur JDK 17 |
 | Preuve utilisateur | Tests et démo DTLS réussis sur Windows, document 15 |
 
-76 scénarios Java (38 socle + 12 DTLS + 20 JSON + 6 intégration) et 6 tests du garde-fou.
+101 scénarios Java (38 socle + 12 DTLS + 43 JSON + 8 intégration) et 6 tests du garde-fou.
+Les totaux sont comptés depuis la ligne `ALL PASS: N …` de chaque suite par
+`scripts/verify_all.py` ; aucune suite ne peut être comptée deux fois.
 Les workflows peuvent réexécuter les mêmes scénarios ; ne pas compter ces répétitions
 comme de nouveaux tests uniques. Le nombre seul ne prouve pas l’absence de vulnérabilité.
 

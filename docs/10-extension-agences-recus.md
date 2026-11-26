@@ -35,6 +35,11 @@ suivi en arrière-plan. Un responsable ne voit pas la position courante du voyag
 | ADMIN_UPDATE_AGENCY | agencyId + données | agence | Administrateur global |
 | ADMIN_ASSIGN_MANAGER | userId, agencyId | affectation | Administrateur global |
 
+> Les actions de ce tableau restent valides au codec, mais `SEARCH_OFFERS` appartient au
+> modèle « offre » v1. Le MVP agences utilise `SEARCH_TRAJETS`, `SEARCH_DEPARTS`,
+> `GET_DEPART` et `CREATE_BOOKING` v2 (chaîne trajet → départ → tarif), détaillés dans
+> [le contrat JSON exécutable](16-contrat-json-executable.md).
+
 Les données du reçu restent ≤1200 octets : Android construit le PDF localement.
 Ne pas envoyer un PDF entier dans un datagramme ni inventer un protocole de fragments.
 Le reçu contient référence, trajet, agence, passager autorisé, montant XAF, état de

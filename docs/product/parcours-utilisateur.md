@@ -38,7 +38,7 @@ Version 2.0 — 18 novembre 2026.
 
 ### 2. Résultats de recherche
 **Entrées reçues** : ville départ, ville destination, date optionnelle.
-**Appel API** : `SEARCH_OFFERS` (contrat v1) ou `SEARCH_TRAJETS` (nouvelle action à ajouter).
+**Appel API** : `SEARCH_TRAJETS` (publique ; un item par couple `départ/tarif`, à regrouper par `departureId` pour l'affichage par départ).
 
 **Affiche** :
 - Liste paginée des départs : agence, heure, catégorie, prix, places restantes
@@ -77,7 +77,7 @@ Version 2.0 — 18 novembre 2026.
 ---
 
 ### 5. Réservation
-**Appel API** : `CREATE_BOOKING` (contrat v1) avec `requestId` UUID persisté.
+**Appel API** : `CREATE_BOOKING` avec `departureId` + `tarifId` ; le `requestId` d'idempotence est celui de l'**enveloppe** (jamais un champ du payload), conservé jusqu'à la réponse.
 
 **Affiche** :
 - Récapitulatif : agence, trajet, heure, prix, catégorie

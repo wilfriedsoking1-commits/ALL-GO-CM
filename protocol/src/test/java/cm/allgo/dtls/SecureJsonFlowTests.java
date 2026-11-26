@@ -22,7 +22,7 @@ public class SecureJsonFlowTests {
             LoginService login=new LoginService(email->email.equals("alice@example.com")
                 ?Optional.of(new LoginService.Account(fixture,alice,true)):Optional.empty(),sessions);
             try(DtlsIntegrationTests.Server server=new DtlsIntegrationTests.Server(serverIdentity,channel->{
-                for(int i=0;i<6;i++){
+                for(int i=0;i<8;i++){
                     byte[] input=channel.receive(5000);if(input==null)throw new AssertionError("missing request");
                     Request request=JsonProtocol.decodeRequest(input);byte[] response;
                     if(request.getAction()==Action.LOGIN){
@@ -33,10 +33,14 @@ public class SecureJsonFlowTests {
                         if(result.getStatus()!=LoginService.Status.SUCCESS)throw new AssertionError("fixture login");
                         SessionStore.Grant grant=result.getGrant().orElseThrow();
                         response=JsonProtocol.success(request.getId(),Map.of("sessionToken",grant.getToken(),"expiresAt",grant.getExpiresAt().toString()));
+                    }else if(!JsonProtocol.requiresSession(request.getAction())){
+                        Map<String,Object> data=new LinkedHashMap<>();
+                        data.put("items",List.of());data.put("nextCursor",null);
+                        response=JsonProtocol.success(request.getId(),data);
                     }else{
                         Optional<AccessPolicy.Principal> principal=sessions.find(request.getToken());
                         if(principal.isEmpty())response=JsonProtocol.error(request.getId(),ErrorCode.UNAUTHENTICATED,"Session invalide");
-                        else if(request.getAction()==Action.ADMIN_LIST_BOOKINGS&&!AccessPolicy.canManageAgenciesAndRoles(principal.get()))
+                        else if((request.getAction()==Action.ADMIN_LIST_BOOKINGS||request.getAction()==Action.LIST_DEPARTS)&&!AccessPolicy.canManageAgenciesAndRoles(principal.get()))
                             response=JsonProtocol.error(request.getId(),ErrorCode.FORBIDDEN,"Accès refusé");
                         else if(request.getAction()==Action.GET_BOOKING_RECEIPT&&!AccessPolicy.canReadBooking(principal.get(),"bob","agency-B"))
                             response=JsonProtocol.error(request.getId(),ErrorCode.FORBIDDEN,"Accès refusé");
@@ -55,6 +59,9 @@ public class SecureJsonFlowTests {
                 check(!admin.isOk()&&admin.getBody().get("code").equals("FORBIDDEN"),"traveler admin request refused over DTLS");
                 Response receipt=call(client,Action.GET_BOOKING_RECEIPT,token,Map.of("bookingId","booking-bob"));
                 check(!receipt.isOk()&&receipt.getBody().get("code").equals("FORBIDDEN"),"foreign receipt refused over DTLS");
+                check(call(client,Action.SEARCH_DEPARTS,null,Map.of("agencyId","agency-A")).isOk(),"public depart search answers without a session");
+                Response listing=call(client,Action.LIST_DEPARTS,token,Map.of("agencyId","agency-A"));
+                check(!listing.isOk()&&listing.getBody().get("code").equals("FORBIDDEN"),"traveler administrative listing refused over DTLS");
                 check(call(client,Action.LOGOUT,token,Map.of()).isOk(),"logout revokes session over DTLS");
                 Response afterLogout=call(client,Action.LIST_MY_BOOKINGS,token,Map.of());
                 check(!afterLogout.isOk()&&afterLogout.getBody().get("code").equals("UNAUTHENTICATED"),"revoked session denied over DTLS");

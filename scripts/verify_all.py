@@ -1,14 +1,38 @@
 #!/usr/bin/env python3
-"""One cross-platform command for all independent Java security checks."""
+"""One cross-platform command for all independent Java security checks.
+
+Scenario totals are counted from the "ALL PASS: N <suite>" line printed by each
+suite, instead of being hardcoded. A suite that runs twice aborts the command,
+so the final total can never count the same scenarios twice.
+"""
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+SUITES = {}
+GUARD_TESTS = []
+
 
 def run(*command, timeout=180):
-    subprocess.run(list(map(str, command)), cwd=ROOT, check=True, timeout=timeout)
+    result = subprocess.run(list(map(str, command)), cwd=ROOT, timeout=timeout,
+                            capture_output=True, text=True)
+    if result.stdout:
+        print(result.stdout, end='')
+    if result.stderr:
+        print(result.stderr, end='', file=sys.stderr)
+    result.check_returncode()
+    for count, label in re.findall(r'^ALL PASS: (\d+) (.+)$', result.stdout, re.M):
+        if label in SUITES:
+            raise SystemExit('Suite reported twice, refusing to double count: ' + label)
+        SUITES[label] = int(count)
+    ran = re.search(r'^Ran (\d+) tests?', result.stderr, re.M)
+    if ran:
+        GUARD_TESTS.append(int(ran.group(1)))
+    return result
+
 
 def main():
     run(sys.executable, ROOT / 'scripts/test_security_guard.py')
@@ -22,9 +46,15 @@ def main():
     run(javac, '--release', '17', '-encoding', 'UTF-8', '-d', build, *sources)
     for suite in ['cm.allgo.NetworkSecurityTests', 'cm.allgo.SecurityComponentsTests']:
         run(java, '-cp', build, suite)
+    # Also runs the DTLS suite and the two protocol suites, once each.
     run(sys.executable, ROOT / 'protocol/scripts/test.py', timeout=360)
-    print('PASS independent security checks: 76 Java scenarios and 6 guard tests')
+    for label, count in SUITES.items():
+        print(f'  {label}: {count}')
+    total = sum(SUITES.values())
+    print(f'PASS independent security checks: {total} Java scenarios in {len(SUITES)} suites '
+          f'and {sum(GUARD_TESTS)} guard tests')
     print('Android, PostgreSQL, reservation transactions and multi-client server are NOT validated by this command.')
+
 
 if __name__ == '__main__':
     main()

@@ -13,7 +13,8 @@ public final class JsonProtocol {
         PING, REGISTER, LOGIN, LOGOUT, SEARCH_OFFERS, GET_OFFER, CREATE_BOOKING,
         GET_REQUEST_STATUS, LIST_MY_BOOKINGS, CANCEL_BOOKING, ADMIN_CREATE_OFFER,
         ADMIN_UPDATE_OFFER, ADMIN_DISABLE_OFFER, ADMIN_LIST_BOOKINGS, SEARCH_AGENCIES,
-        GET_AGENCY, GET_BOOKING_RECEIPT, ADMIN_CREATE_AGENCY, ADMIN_UPDATE_AGENCY, ADMIN_ASSIGN_MANAGER
+        GET_AGENCY, GET_BOOKING_RECEIPT, ADMIN_CREATE_AGENCY, ADMIN_UPDATE_AGENCY, ADMIN_ASSIGN_MANAGER,
+        SEARCH_TRAJETS, SEARCH_DEPARTS, GET_DEPART, LIST_DEPARTS, ADMIN_CREATE_DEPART, ADMIN_UPDATE_DEPART
     }
     public enum ErrorCode {
         BAD_REQUEST, UNSUPPORTED_VERSION, UNKNOWN_ACTION, UNAUTHENTICATED, FORBIDDEN,
@@ -115,7 +116,8 @@ public final class JsonProtocol {
     }
     public static boolean requiresSession(Action action){
         return !EnumSet.of(Action.PING,Action.REGISTER,Action.LOGIN,Action.SEARCH_OFFERS,
-            Action.GET_OFFER,Action.SEARCH_AGENCIES,Action.GET_AGENCY).contains(action);
+            Action.GET_OFFER,Action.SEARCH_AGENCIES,Action.GET_AGENCY,
+            Action.SEARCH_TRAJETS,Action.SEARCH_DEPARTS,Action.GET_DEPART).contains(action);
     }
     private static void validatePayload(Action action,Map<String,Object> p)throws ProtocolException{
         switch(action){
@@ -123,7 +125,14 @@ public final class JsonProtocol {
             case REGISTER:fields(p,"email password displayName","");break;
             case LOGIN:fields(p,"email password","");break;
             case SEARCH_OFFERS:fields(p,"mode origin destination date","agencyId cursor limit");break;
-            case GET_OFFER:case CREATE_BOOKING:case ADMIN_DISABLE_OFFER:fields(p,"offerId","");break;
+            case GET_OFFER:case ADMIN_DISABLE_OFFER:fields(p,"offerId","");break;
+            case CREATE_BOOKING:fields(p,"departureId tarifId","");break;
+            case SEARCH_TRAJETS:fields(p,"originCity destCity","date cursor limit");break;
+            case SEARCH_DEPARTS:case LIST_DEPARTS:fields(p,"agencyId","date cursor limit");break;
+            case GET_DEPART:fields(p,"departureId","");break;
+            case ADMIN_CREATE_DEPART:fields(p,"agencyId trajetId service date time capacity","");break;
+            case ADMIN_UPDATE_DEPART:
+                fields(p,"departureId","date time capacity");if(p.size()<2)throw bad();break;
             case GET_REQUEST_STATUS:fields(p,"originalRequestId","");break;
             case LIST_MY_BOOKINGS:case ADMIN_LIST_BOOKINGS:fields(p,"","cursor limit");break;
             case CANCEL_BOOKING:case GET_BOOKING_RECEIPT:fields(p,"bookingId","");break;
@@ -146,7 +155,9 @@ public final class JsonProtocol {
             String key=field.getKey();Object value=field.getValue();
             switch(key){
                 case "offerId":case "bookingId":case "agencyId":case "userId":
+                case "departureId":case "tarifId":case "trajetId":
                     if(!string(value,1,64).matches("[A-Za-z0-9][A-Za-z0-9_-]{0,63}"))throw bad();break;
+                case "originCity":case "destCity":string(value,1,80);break;
                 case "originalRequestId":uuid(value);break;
                 case "email":if(!string(value,3,254).matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))throw bad();break;
                 case "password":string(value,action==Action.REGISTER?12:1,128);break;
@@ -162,6 +173,12 @@ public final class JsonProtocol {
                 case "active":if(!(value instanceof Boolean))throw bad();break;
                 case "date":try{LocalDate.parse(string(value,10,10));}catch(DateTimeException invalid){throw bad();}break;
                 case "departureAt":try{Instant.parse(string(value,20,30));}catch(DateTimeException invalid){throw bad();}break;
+                case "time":{
+                    String clock=string(value,8,8);
+                    if(!clock.matches("([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]"))throw bad();
+                    try{LocalTime.parse(clock);}catch(DateTimeException invalid){throw bad();}
+                    break;
+                }
                 case "mode":case "service":if(!words("BUS MOTO TAXI TRAIN AVION").contains(string(value,1,10)))throw bad();break;
                 case "lat":case "lon":case "latitude":case "longitude":if(!(value instanceof Number))throw bad();break;
                 default:throw bad();

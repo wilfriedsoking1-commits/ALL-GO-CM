@@ -47,7 +47,8 @@ DTLS » ci-dessus décrivent les lots précédents ; le document 14 précise l�
 et les intégrations Android/multi-client encore absentes.
 
 ## Quatrième lot — JSON, assemblage et garde-fous
-Codec JSON strict, 20 scénarios ; parcours DTLS/JSON/login/session/droits/logout en
-mémoire, 6 scénarios. Total Java : 76, plus 6 tests du garde-fou Git. La limite
+Codec JSON strict, 43 scénarios depuis A02 (20 avant le contrat v2) ; parcours
+DTLS/JSON/login/session/droits/logout en mémoire, 8 scénarios depuis A02 (6 avant).
+Total Java : 101, plus 6 tests du garde-fou Git. La limite
 historique « pas de JSON » est remplacée par « codec fourni, backend métier non intégré ».
 Voir documents 16 et 17. Aucun endpoint PostgreSQL ou Android n’est ajouté.
