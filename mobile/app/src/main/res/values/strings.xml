@@ -21,4 +21,6 @@
     <string name="btn_ping">PING</string>
     <string name="server_status">Serveur : non connecté (mode démonstration)</string>
     <string name="ping_unavailable">Serveur non disponible — mode démonstration</string>
+    <string name="date_not_specified">Non précisée</string>
+    <string name="detail_date">Date : %1$s</string>
 </resources>

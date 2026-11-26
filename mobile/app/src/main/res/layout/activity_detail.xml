@@ -35,6 +35,12 @@
         android:layout_marginBottom="8dp" />
 
     <TextView
+        android:id="@+id/textDetailDate"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp" />
+
+    <TextView
         android:id="@+id/textDetailTime"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

@@ -26,6 +26,7 @@ public class ResultsActivity extends AppCompatActivity {
 
     public static final String EXTRA_FROM = "from";
     public static final String EXTRA_TO = "to";
+    public static final String EXTRA_DATE = "date";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -40,7 +41,8 @@ public class ResultsActivity extends AppCompatActivity {
 
         String from = getIntent().getStringExtra(EXTRA_FROM);
         String to = getIntent().getStringExtra(EXTRA_TO);
-        List<Offer> offers = DemoOffers.search(from, to);
+        String date = getIntent().getStringExtra(EXTRA_DATE);
+        List<Offer> offers = DemoOffers.search(from, to, date);
 
         ListView list = findViewById(R.id.listOffers);
         list.setAdapter(new OfferAdapter(this, offers));
@@ -50,6 +52,7 @@ public class ResultsActivity extends AppCompatActivity {
             intent.putExtra(DetailActivity.EXTRA_AGENCY, offer.getAgencyName());
             intent.putExtra(DetailActivity.EXTRA_FROM, offer.getFrom());
             intent.putExtra(DetailActivity.EXTRA_TO, offer.getTo());
+            intent.putExtra(DetailActivity.EXTRA_DATE, offer.getDate());
             intent.putExtra(DetailActivity.EXTRA_TIME, offer.getDepartureTime());
             intent.putExtra(DetailActivity.EXTRA_PRICE, offer.getPriceXaf());
             intent.putExtra(DetailActivity.EXTRA_SEATS, offer.getSeatsLeft());
@@ -73,6 +76,8 @@ public class ResultsActivity extends AppCompatActivity {
             ((TextView) view.findViewById(R.id.textAgency)).setText(offer.getAgencyName());
             ((TextView) view.findViewById(R.id.textRoute)).setText(
                     offer.getFrom() + " → " + offer.getTo() + " · " + offer.getDepartureTime());
+            ((TextView) view.findViewById(R.id.textDate)).setText(
+                    getContext().getString(R.string.detail_date, offer.getDate()));
             ((TextView) view.findViewById(R.id.textPrice)).setText(
                     getContext().getString(R.string.price_xaf, offer.getPriceXaf())
                             + " · "

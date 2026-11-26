@@ -26,6 +26,7 @@ public class SearchActivity extends AppCompatActivity {
 
         EditText inputFrom = findViewById(R.id.inputFrom);
         EditText inputTo = findViewById(R.id.inputTo);
+        EditText inputDate = findViewById(R.id.inputDate);
 
         findViewById(R.id.btnSearch).setOnClickListener(v -> {
             String from = inputFrom.getText().toString().trim();
@@ -42,9 +43,14 @@ public class SearchActivity extends AppCompatActivity {
                 Toast.makeText(this, R.string.error_required, Toast.LENGTH_SHORT).show();
                 return;
             }
+            String date = inputDate.getText().toString().trim();
+            if (date.isEmpty()) {
+                date = getString(R.string.date_not_specified);
+            }
             Intent intent = new Intent(SearchActivity.this, ResultsActivity.class);
             intent.putExtra(ResultsActivity.EXTRA_FROM, from);
             intent.putExtra(ResultsActivity.EXTRA_TO, to);
+            intent.putExtra(ResultsActivity.EXTRA_DATE, date);
             startActivity(intent);
         });
     }
