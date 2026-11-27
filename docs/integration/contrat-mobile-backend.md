@@ -44,6 +44,7 @@ portent `departureId` **et** `tarifId`, `LIST_DEPARTS` est privee, `GET_DEPART` 
 #### SEARCH_AGENCIES (existante, a completer)
 - **Authentification** : publique
 - **Payload** : `{ "service": string (optional), "city": string (optional), "lat": double (optional), "lon": double (optional), "cursor": string|null, "limit": int(1..10) }`
+  - Contrainte verifiee par le codec (27 novembre 2026) : `service` **optionnel**, mais `city` **ou** le couple `lat`/`lon` est obligatoire ; une seule des deux coordonnees est refusee (`BAD_REQUEST`), et un `service` hors BUS/MOTO/TAXI/TRAIN/AVION est refuse.
 - **Reponse data** : `{ "items": [ { "agencyId": string, "name": string, "operator": string, "city": string, "district": string|null, "address": string|null, "services": [string], "distanceKm": number|null, "active": boolean } ], "nextCursor": string|null }`
 - **Note** : `distanceKm` est null si `lat`/`lon` non fournis ; sinon distance Haversine (a vol d'oiseau)
 
@@ -107,6 +108,7 @@ portent `departureId` **et** `tarifId`, `LIST_DEPARTS` est privee, `GET_DEPART` 
 #### ADMIN_LIST_BOOKINGS (existante, a adapter)
 - **Authentification** : session `AGENCY_MANAGER` (son agence) ou `PLATFORM_ADMIN`
 - **Payload** : `{ "agencyId": string (optional pour admin global), "cursor": string|null, "limit": int(1..10) }`
+  - Verifie avec le codec livre (27 novembre 2026) : `agencyId` optionnel est accepte ; l'action reste privee (`UNAUTHENTICATED` sans token). Un `agencyId` client n'est pas une preuve d'appartenance : le serveur verifie le role et l'agence en base.
 
 ## Regles transverses
 - Toutes les reponses sont bornees a 1200 octets JSON

@@ -11,13 +11,15 @@ Depuis la racine avec Java 17 et Python :
 ```powershell
 python protocol/scripts/test.py
 ```
-Cette commande vérifie les dépendances verrouillées, exécute les 12 tests DTLS,
-puis les 43 tests JSON et les 8 étapes d’intégration sécurisée, soit 63 scénarios
-(12 + 43 + 8). Jackson Core est verrouillé dans dependency.lock.json ; environ 0,6 Mo
-s’ajoute au cache DTLS existant. Les jars téléchargés sont ignorés par Git.
+Cette commande vérifie les dépendances verrouillées, exécute les 12 tests DTLS mono-client,
+les 5 scénarios DTLS multi-pair, puis les 45 tests JSON et les 8 étapes d’intégration
+sécurisée, soit 70 scénarios (12 + 5 + 45 + 8). Jackson Core est verrouillé dans
+dependency.lock.json ; environ 0,6 Mo s’ajoute au cache DTLS existant. Les jars
+téléchargés sont ignorés par Git.
 
-`python scripts/verify_all.py` ajoute les 38 scénarios de `common/` (17 + 21) et les
-6 tests garde-fou. Les totaux sont désormais comptés à partir de la ligne
+`python scripts/verify_all.py` ajoute les 38 scénarios de `common/` (17 + 21), les
+6 tests garde-fou et les 6 auto-tests du proxy de fautes UDP, soit 108 scénarios Java
+au total. Les totaux sont désormais comptés à partir de la ligne
 `ALL PASS: N …` de chaque suite : aucun total n’est écrit en dur, et une suite
 lancée deux fois interrompt la commande au lieu de compter deux fois.
 

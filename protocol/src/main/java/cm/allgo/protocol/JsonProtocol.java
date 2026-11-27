@@ -134,13 +134,14 @@ public final class JsonProtocol {
             case ADMIN_UPDATE_DEPART:
                 fields(p,"departureId","date time capacity");if(p.size()<2)throw bad();break;
             case GET_REQUEST_STATUS:fields(p,"originalRequestId","");break;
-            case LIST_MY_BOOKINGS:case ADMIN_LIST_BOOKINGS:fields(p,"","cursor limit");break;
+            case LIST_MY_BOOKINGS:fields(p,"","cursor limit");break;
+            case ADMIN_LIST_BOOKINGS:fields(p,"","agencyId cursor limit");break;
             case CANCEL_BOOKING:case GET_BOOKING_RECEIPT:fields(p,"bookingId","");break;
             case ADMIN_CREATE_OFFER:fields(p,"agencyId mode operator origin destination departureAt priceXaf capacity","");break;
             case ADMIN_UPDATE_OFFER:
                 fields(p,"offerId","mode operator origin destination departureAt priceXaf capacity");if(p.size()<2)throw bad();break;
             case SEARCH_AGENCIES:
-                fields(p,"service","city district lat lon cursor limit");
+                fields(p,"","service city district lat lon cursor limit");
                 if(!p.containsKey("city")&&!(p.containsKey("lat")&&p.containsKey("lon")))throw bad();
                 if(p.containsKey("lat")!=p.containsKey("lon"))throw bad();break;
             case GET_AGENCY:fields(p,"agencyId","");break;

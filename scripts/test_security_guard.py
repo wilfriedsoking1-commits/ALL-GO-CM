@@ -25,7 +25,11 @@ class GuardTests(unittest.TestCase):
         self.assertTrue(any(p == '.env' for p, _ in security_guard.findings(self.root)))
     def test_force_added_private_file(self):
         self.force_add('dtls/.lab/server.p12', 'synthetic disposable fixture')
-        self.assertTrue(any(p.endswith('.p12') for p, _ in security_guard.findings(self.root)))
+        self.force_add('dtls/trusted-ca.pem', 'synthetic disposable fixture')
+        findings = security_guard.findings(self.root)
+        self.assertTrue(any(p.endswith('.p12') for p, _ in findings))
+        # A laboratory CA bundle (.pem) must be caught too, not only key stores.
+        self.assertTrue(any(p.endswith('.pem') for p, _ in findings))
     def test_private_header_in_source(self):
         self.force_add('accident.txt', '-----BEGIN ' + 'PRIVATE KEY-----\nsynthetic fixture')
         findings = security_guard.findings(self.root)

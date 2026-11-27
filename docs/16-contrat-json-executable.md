@@ -37,15 +37,25 @@ et backend doit utiliser la même version, pas réinventer un format parallèle.
 | ADMIN_CREATE_DEPART | agencyId, trajetId, service, date, time, capacity | aucun |
 | ADMIN_UPDATE_DEPART | departureId et au moins un champ modifié | date, time, capacity |
 | GET_REQUEST_STATUS | originalRequestId | aucun |
-| LIST_MY_BOOKINGS, ADMIN_LIST_BOOKINGS | aucun | cursor, limit |
+| LIST_MY_BOOKINGS | aucun | cursor, limit |
+| ADMIN_LIST_BOOKINGS | aucun | agencyId, cursor, limit |
 | CANCEL_BOOKING, GET_BOOKING_RECEIPT | bookingId | aucun |
 | ADMIN_CREATE_OFFER | agencyId, mode, operator, origin, destination, departureAt, priceXaf, capacity | aucun |
 | ADMIN_UPDATE_OFFER | offerId et au moins un champ modifié | mode, operator, origin, destination, departureAt, priceXaf, capacity |
-| SEARCH_AGENCIES | service et city ou le couple lat/lon | district, cursor, limit |
+| SEARCH_AGENCIES | city ou le couple lat/lon | service, district, cursor, limit |
 | GET_AGENCY | agencyId | aucun |
 | ADMIN_CREATE_AGENCY | name, service, city, district, address, latitude, longitude | description, active |
 | ADMIN_UPDATE_AGENCY | agencyId et au moins un champ modifié | name, service, city, district, address, latitude, longitude, description, active |
 | ADMIN_ASSIGN_MANAGER | userId, agencyId | aucun |
+
+Deux précisions ajoutées le 27 novembre 2026 (alignement sur le contrat d'intégration,
+sans champ renommé ni action retirée) :
+- `ADMIN_LIST_BOOKINGS` accepte un `agencyId` **optionnel** (filtre d'agence pour un
+  `PLATFORM_ADMIN`). L'action reste privée et l'autorisation reste vérifiée par le serveur :
+  un `agencyId` transmis par le client ne prouve aucune appartenance.
+- `SEARCH_AGENCIES` accepte l'**absence de `service`** (recherche d'une ville entière ou
+  par coordonnées) ; `city` ou le couple `lat`/`lon` reste obligatoire et un `service`
+  fourni doit appartenir à la liste BUS, MOTO, TAXI, TRAIN, AVION.
 
 Identifiants de ressources (offerId, bookingId, agencyId, userId, departureId, tarifId,
 trajetId) : 1..64 caractères alphanumériques, tiret ou underscore, commençant par un

@@ -288,6 +288,21 @@ public class ProtocolTests {
             reject(envelope("CREATE_BOOKING","{\"departureId\":\"dep-1\",\"tarifId\":\""+"a".repeat(65)+"\"}"));
             reject(envelope("CREATE_BOOKING","{\"departureId\":\""+"a".repeat(65)+"\",\"tarifId\":\"t1\"}"));
         });
+        test("agency search needs a city or coordinates, service optional",()->{
+            JsonProtocol.decodeRequest(bytes(envelope("SEARCH_AGENCIES","{\"city\":\"Douala\"}")));
+            JsonProtocol.decodeRequest(bytes(publicEnvelope("SEARCH_AGENCIES","{\"lat\":3.83,\"lon\":11.51}")));
+            reject(envelope("SEARCH_AGENCIES","{\"district\":\"Bonaberi\"}"));
+            reject(envelope("SEARCH_AGENCIES","{\"city\":\"Douala\",\"service\":\"BOAT\"}"));
+            reject(envelope("SEARCH_AGENCIES","{\"city\":\"Douala\",\"lat\":3.83}"));
+        });
+        test("admin listing accepts an optional agency filter",()->{
+            Request filtered=JsonProtocol.decodeRequest(bytes(envelope("ADMIN_LIST_BOOKINGS",
+                "{\"agencyId\":\"b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d51\",\"limit\":5}")));
+            check(filtered.getAction()==Action.ADMIN_LIST_BOOKINGS,"agency filter refused");
+            check(JsonProtocol.requiresSession(Action.ADMIN_LIST_BOOKINGS),"admin listing must stay private");
+            reject(envelope("ADMIN_LIST_BOOKINGS","{\"agencyId\":\"\"}"));
+            reject(envelope("ADMIN_LIST_BOOKINGS","{\"agencyId\":null}"));
+        });
         test("documented request examples decode with the real codec",()->{
             Path file=Path.of("protocol/request-examples.json");
             if(!Files.exists(file))file=Path.of("request-examples.json");

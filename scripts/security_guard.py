@@ -23,7 +23,7 @@ def findings(root):
     for name in sorted(set(result.stdout.decode('utf-8').split('\0')) - {''}):
         relative = Path(name)
         if (relative.name == '.env' or relative.name == 'server-password.txt'
-                or relative.suffix.lower() in {'.p12', '.pfx', '.jks', '.key'}
+                or relative.suffix.lower() in {'.p12', '.pfx', '.jks', '.key', '.pem'}
                 or any(part in {'.lab', '.deps', 'build'} for part in relative.parts)):
             errors.append((name, 'private/generated material included in Git'))
             continue
