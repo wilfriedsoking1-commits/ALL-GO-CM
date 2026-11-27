@@ -19,13 +19,13 @@ Voir `docs/product/mvp-agences.md` pour la spécification complète.
 ```text
 common/     → UdpTransport, AccessPolicy, SessionStore, PasswordHasher, LocationPolicy, RateLimiter
 protocol/   → JsonProtocol (codec strict) + tests d'assemblage
-dtls/       → DtlsChannels (preuve mono-client), ServerCertificateVerifier
+dtls/       → DtlsChannels (preuve mono-client), DtlsMultiServer (transport multi-pair), ServerCertificateVerifier
 server/     → À créer (M2) : listener UDP/DTLS multi-pair, handlers, repositories
 mobile/     → À créer (M1) : projet Android Java
 database/   → À créer (M2) : migrations SQL + seed démo
 network-demo/→ Démo PING brute, isolée du protocole métier
 docs/       → docs/architecture/, docs/product/, docs/planning/, docs/git/, docs/integration/
-scripts/    → verify_all.py, security_guard.py, tests Python
+scripts/    → verify_all.py, security_guard.py, udp_fault_proxy.py, tests Python
 ```
 
 ## Contrainte : pas de réécriture massive
@@ -85,7 +85,8 @@ cd mobile && ./gradlew assembleDebug
 - PostgreSQL `remaining_seats` décrémenté atomiquement
 
 ## Tâches prioritaires immédiates
-- **M3 (moi)** : A02 (adapter JsonProtocol), S01 (DTLS multi-pair)
+- **M3 (moi)** : A02 fait (45 scénarios) ; S01 transport fait (DtlsMultiServer, 5 scénarios),
+  il reste à le brancher sur le serveur métier (M2/B06). Voir docs/audits/rapport-finalisation-m3.md
 - **M1** : M01 (projet Android compilable)
 - **M2** : A01 (migrations), B01 (serveur)
 

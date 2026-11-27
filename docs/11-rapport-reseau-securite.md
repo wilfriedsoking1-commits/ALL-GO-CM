@@ -42,13 +42,25 @@ dans les documents 12 et 13.
 
 ## Troisième lot — DTLS Java
 Preuve DTLS 1.2 mono-client séparée dans dtls/, 12 scénarios et démo CLI chiffrée
-réussis localement. Le total atteint 50 scénarios. Les mentions historiques « pas de
+réussis localement. Le total atteint 50 scénarios à ce lot. Les mentions historiques « pas de
 DTLS » ci-dessus décrivent les lots précédents ; le document 14 précise l’état actuel
 et les intégrations Android/multi-client encore absentes.
 
 ## Quatrième lot — JSON, assemblage et garde-fous
 Codec JSON strict, 43 scénarios depuis A02 (20 avant le contrat v2) ; parcours
 DTLS/JSON/login/session/droits/logout en mémoire, 8 scénarios depuis A02 (6 avant).
-Total Java : 101, plus 6 tests du garde-fou Git. La limite
+Total Java : 101 à ce lot, plus 6 tests du garde-fou Git. La limite
 historique « pas de JSON » est remplacée par « codec fourni, backend métier non intégré ».
 Voir documents 16 et 17. Aucun endpoint PostgreSQL ou Android n’est ajouté.
+
+## Cinquième lot — transport multi-pair et harnais de fautes (27 novembre 2026)
+`DtlsMultiServer` : une socket, un canal DTLS par couple (adresse, port), 32 canaux,
+8 handshakes en attente, cookie vérifié avant allocation d’état, expiration 10 min,
+files bornées, messages 1..1200 octets ; 5 scénarios réels (2 pairs concurrents,
+refus au-delà de la borne, expiration d’inactivité, UDP clair jamais livré, bornes de
+`send`). `scripts/udp_fault_proxy.py` : suppression de la première réponse, duplication
+de requête, délai et duplication de réponse, octets jamais réécrits ; 6 auto-tests.
+Le codec passe à 45 scénarios (2 précisions de contrat : `ADMIN_LIST_BOOKINGS.agencyId`
+optionnel, `SEARCH_AGENCIES.service` optionnel).
+Total Java : 108, plus 6 garde-fous et 6 scénarios de proxy. Le serveur métier, la base
+et Android restent absents.

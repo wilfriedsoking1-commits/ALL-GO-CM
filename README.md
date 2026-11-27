@@ -53,8 +53,10 @@ métier complète n’est encore intégrée.
 ## Preuve DTLS Java
 Le module [dtls](dtls/README.md) ajoute 12 scénarios de certificat, chiffrement,
 altération et rejeu, ainsi qu’une démo PING chiffrée. Voir
-[les limites d’intégration](docs/14-dtls-integration-et-validation.md). La preuve est
-mono-client Java ; Android, JSON métier et serveur multi-client restent à intégrer.
+[les limites d’intégration](docs/14-dtls-integration-et-validation.md).
+`DtlsMultiServer` prépare le transport multi-pair (32 canaux, cookie avant état,
+expiration d’inactivité) avec 5 scénarios supplémentaires ; le dispatch métier reste à
+brancher côté serveur. Android et la base PostgreSQL restent absents.
 
 ## Validation complète de la partie autonome
 ```powershell
@@ -62,4 +64,7 @@ python scripts/verify_all.py
 ```
 Codec JSON strict et assemblage DTLS/login/sessions : [protocol](protocol/README.md).
 Voir le [bilan et passage à l’équipe](docs/17-bilan-autonome-et-passage-equipe.md).
+Perte et doublons reproductibles : `scripts/udp_fault_proxy.py`.
+Limites et évolutions : [docs/integration/limites-et-evolutions.md](docs/integration/limites-et-evolutions.md).
+Audit et reste à faire : [docs/audits/rapport-finalisation-m3.md](docs/audits/rapport-finalisation-m3.md).
 Les tests utilisent des données fictives ; Android et PostgreSQL ne sont pas validés.

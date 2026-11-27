@@ -14,9 +14,9 @@ Tu es responsable de :
 ## Ce que tu fais SANS attendre M1 ou M2
 | Tâche | Quand | Livrable |
 |---|---|---|
-| A02 : adapter JsonProtocol | Semaine 1 | `JsonProtocol.java` + tests |
-| S01 : DTLS multi-pair (prépa) | Semaine 1-2 | `DtlsServer.java` (prépa) |
-| S02 : tests intégration (prépa) | Semaine 2 | Harnais de test proxy |
+| A02 : adapter JsonProtocol | Semaine 1 | `JsonProtocol.java` + 45 tests — **livré** |
+| S01 : DTLS multi-pair (prépa) | Semaine 1-2 | `DtlsMultiServer.java` + 5 tests — **livré (transport)** ; dispatch métier = M2/B06 |
+| S02 : tests intégration (prépa) | Semaine 2 | `scripts/udp_fault_proxy.py` + 6 auto-tests — **livré** ; scénarios métier après B04 |
 | S03 : revue sécurité | En continu | Commentaires sur PRs |
 | S04 : CI | Semaine 2-3 | `mvp-ci.yml` |
 | I01-I04 : intégration | Semaine 4 | Parcours complet |

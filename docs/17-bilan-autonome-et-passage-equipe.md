@@ -11,8 +11,12 @@
 | Garde-fous Git | Contrôle des exclusions de secrets, clés et caches ; tests négatifs |
 | Vérification reproductible | Une commande Python, CI Linux et Windows sur JDK 17 |
 | Preuve utilisateur | Tests et démo DTLS réussis sur Windows, document 15 |
+| Transport multi-pair | `DtlsMultiServer` borné (32 canaux, cookie avant état, expiration), 5 scénarios |
+| Perte et doublons | Proxy de fautes déterministe, 6 auto-tests, scénarios T04-T09 prêts |
+| Limites et évolutions | Guide `docs/integration/limites-et-evolutions.md` (D04) |
 
-101 scénarios Java (38 socle + 12 DTLS + 43 JSON + 8 intégration) et 6 tests du garde-fou.
+108 scénarios Java (38 socle + 12 DTLS + 5 DTLS multi-pair + 45 JSON + 8 intégration),
+6 tests du garde-fou et 6 scénarios du proxy de fautes UDP.
 Les totaux sont comptés depuis la ligne `ALL PASS: N …` de chaque suite par
 `scripts/verify_all.py` ; aucune suite ne peut être comptée deux fois.
 Les workflows peuvent réexécuter les mêmes scénarios ; ne pas compter ces répétitions
@@ -44,6 +48,10 @@ ne remplace pas une vraie analyse de secrets ni une revue des changements.
 Une analyse de dépendances approfondie et une revue externe peuvent enrichir ce socle,
 mais ne remplacent pas l’intégration. Éviter d’ajouter d’autres fonctionnalités avant
 que le parcours téléphone → serveur → réservation soit disponible.
+Le 27 novembre 2026, les deux derniers blocs autonomes utiles ont été livrés : le
+transport DTLS multi-pair (S01, côté transport) et le harnais de perte/doublons (S02/I03).
+Le détail des tâches restantes et de leur propriétaire est dans
+`docs/audits/rapport-finalisation-m3.md`.
 
 ## Décision d’intégration
 La PR reste en brouillon vers dev. Faire relire code et contrat par les consommateurs,
