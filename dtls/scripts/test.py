@@ -58,8 +58,9 @@ def main():
     classpath = os.pathsep.join(jars)
     subprocess.run([javac, '--release', '17', '-encoding', 'UTF-8', '-cp', classpath,
                     '-d', str(build), *map(str, sources)], check=True, timeout=60)
-    subprocess.run([java, '-cp', str(build) + os.pathsep + classpath,
-                    'cm.allgo.dtls.DtlsIntegrationTests'], check=True, timeout=90)
+    for suite in ['cm.allgo.dtls.DtlsIntegrationTests', 'cm.allgo.dtls.DtlsMultiServerTests']:
+        subprocess.run([java, '-cp', str(build) + os.pathsep + classpath, suite],
+                       check=True, timeout=120)
     if args.prepare_lab:
         subprocess.run([java, '-cp', str(build) + os.pathsep + classpath,
                         'cm.allgo.dtls.LabIdentityTool', str(MODULE / '.lab')], check=True, timeout=30)

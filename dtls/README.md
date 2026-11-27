@@ -13,7 +13,8 @@ Depuis la racine du dépôt :
 python dtls/scripts/test.py
 ```
 Cela télécharge environ 10 Mo de dépendances officielles la première fois, vérifie
-leurs SHA-256 verrouillés, compile et exécute 12 scénarios DTLS. Les exécutions
+leurs SHA-256 verrouillés, compile et exécute 12 scénarios DTLS mono-client puis
+5 scénarios multi-pair. Les exécutions
 suivantes réutilisent les jars locaux si leurs empreintes sont correctes.
 Les certificats/clefs des tests sont générés en mémoire, jamais publiés.
 
@@ -50,6 +51,25 @@ est vérifié dans le certificat, même si l’adresse de transport est une IP l
 Cette identité attendue est une configuration de confiance, pas une valeur renvoyée
 par le serveur inconnu. Ne pas désactiver le pare-feu pour ce test.
 
+## Multi-pair : préparation du serveur (S01)
+`DtlsMultiServer` écoute **une seule** socket et maintient un canal DTLS par couple
+(adresse IP, port) : 32 canaux simultanés, 8 handshakes en attente, cookie
+`HelloVerifyRequest` vérifié **avant** toute allocation d’état, expiration d’inactivité
+de 10 min par canal, file entrante bornée par pair et messages applicatifs de 1..1200
+octets. `send(peer, bytes)` répond dans le canal chiffré ; aucun repli vers UDP clair.
+
+```java
+try (DatagramSocket socket = new DatagramSocket(50001);
+     DtlsMultiServer server = DtlsMultiServer.open(socket, certificate, privateKey, handler)) {
+    // handler.onMessage(peer, message, server) tourne sur le thread du canal.
+}
+```
+
+Ce module est le **transport** de S01 : le dispatch JSON, les sessions par canal, les
+droits et l’idempotence transactionnelle restent à brancher par le serveur métier (B06).
+Le handler s’exécute sur le thread du canal et ne doit pas bloquer ; une exception y
+ferme ce pair uniquement.
+
 ## Tests prouvés
 1. Échange chiffré et cookie, marqueur applicatif absent des datagrammes capturés.
 2. Mauvaise CA refusée.
@@ -63,6 +83,12 @@ par le serveur inconnu. Ne pas désactiver le pare-feu pour ce test.
 10. Reprise applicative identique et corrélation des réponses à travers DTLS.
 11. Message UDP clair refusé sans repli.
 12. Fermeture annulant une réception chiffrée en cours.
+
+13. Deux pairs concurrents sur la même socket gardent des canaux et des réponses séparés.
+14. Au-delà de la borne de canaux, un nouveau pair est refusé et comptabilisé.
+15. Un canal inactif expire et libère son slot.
+16. Un datagramme UDP clair n’atteint jamais le handler et n’ouvre aucun canal.
+17. `send` refuse une taille hors 1..1200 octets et tout pair sans canal établi.
 
 Le rejeu d’un **enregistrement DTLS** n’est pas la répétition d’une **requête métier** :
 une reprise applicative est chiffrée dans un nouvel enregistrement et peut donc arriver

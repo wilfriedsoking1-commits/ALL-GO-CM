@@ -1,10 +1,12 @@
 # DTLS — preuve obtenue et intégration restante
 
 ## Résultat
-12 scénarios DTLS Java réussis sur de vrais sockets UDP loopback, plus une démonstration
-CLI serveur/client avec identité locale PKCS12. Ajoutés aux 38 scénarios précédents,
-le projet possède 50 scénarios automatisés. Ce total ne prouve pas une application
-Android fonctionnelle ni un serveur de réservation sécurisé de bout en bout.
+12 scénarios DTLS mono-client et 5 scénarios multi-pair réussis sur de vrais sockets UDP
+loopback, plus une démonstration CLI serveur/client avec identité locale PKCS12.
+Avec le socle (38), le codec (45) et l’assemblage sécurisé (8), le projet possède
+108 scénarios Java automatisés, plus 6 contrôles du garde-fou et 6 scénarios du proxy
+de fautes. Ce total ne prouve pas une application Android fonctionnelle ni un serveur
+de réservation sécurisé de bout en bout.
 Les certificats sont générés au moment du test ; aucun secret n’est dans le dépôt.
 
 ## Organisation
@@ -32,15 +34,25 @@ acceptée et traitée, pas relancée comme un timeout.
 - La configuration réseau Android destinée à HTTPS ne valide pas automatiquement
   ce transport DTLS personnalisé : le vérificateur explicite reste nécessaire.
 
-## M2 : serveur multi-client à construire
-La preuve acceptOnce connecte la socket à un seul client. Ne pas la mettre dans une
-boucle en créant un thread non borné par datagramme. Le serveur métier doit avoir :
-1. Réception/démultiplexage par pair avec contrôle global des tailles et débits.
-2. Cookie DTLS vérifié avant allocation d’état et avant traitement métier.
-3. Nombre maximal de handshakes/canaux, files bornées, expiration des canaux inactifs.
-4. Une file sérialisée par canal ; aucune course de lectures/écritures sur le même état.
+## M2 : serveur métier à brancher sur le transport multi-pair
+La preuve `acceptOnce` connecte la socket à un seul client et ne doit jamais être
+appelée dans une boucle avec un thread par datagramme.
+
+Le **transport** multi-pair est fourni depuis le 27 novembre 2026
+(`DtlsMultiServer`, 5 scénarios) ; il couvre les points 1 à 4 ci-dessous. Ce qui reste
+à faire est le **métier**, et c’est la responsabilité de M2 (B06) :
+1. ~~Réception/démultiplexage par pair avec contrôle global des tailles et débits.~~
+   Fait : une socket, un canal par couple (adresse, port), 32 canaux, 8 handshakes.
+2. ~~Cookie DTLS vérifié avant allocation d’état et avant traitement métier.~~
+   Fait : `HelloVerifyRequest` lié à l’adresse/port avant tout état de handshake.
+3. ~~Nombre maximal de handshakes/canaux, files bornées, expiration des canaux inactifs.~~
+   Fait : bornes 32/8, file de 128 datagrammes par pair, expiration 10 min.
+4. ~~Une file sérialisée par canal ; aucune course de lectures/écritures.~~
+   Fait : lecture et écriture sérialisées par canal.
 5. JSON validé puis sessions/rôles, SQL paramétré, idempotence dans les transactions.
+   **Reste à faire (M2)** : le codec existe, le dispatch et la base n’existent pas.
 6. Une réponse non amplifiante et générique aux entrées non authentifiées.
+   **Reste à faire (M2)** : politique de réponse à définir dans le serveur métier.
 L’identité du transport n’est pas un compte utilisateur : LoginService et AccessPolicy
 restent obligatoires pour chaque action sensible après établissement du canal.
 
