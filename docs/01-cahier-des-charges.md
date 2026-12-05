@@ -1,3 +1,5 @@
+> Mise à jour du 10 novembre : voir [extension agences et reçus](10-extension-agences-recus.md). Les exclusions antérieures concernées sont remplacées par ce complément.
+
 # Cahier des charges — ALL GO CM
 Version 1.0 — 5 novembre 2026 — document initial à partager à l’équipe.
 
@@ -65,3 +67,4 @@ catégories consultables, réservation/annulation, refus d’accès non autoris�
 qu’une réponse perdue ou un doublon ne crée pas deux réservations.
 DTLS ou sa limitation démontrée doit être explicitement présenté ; aucune revendication
 « sécurisé » si les identifiants circulent en clair.
+

@@ -2,12 +2,12 @@
 Application mobile Android de recherche et réservation de transports au Cameroun.
 Projet académique réalisé à trois, principalement en Java, communication mobile–serveur en UDP.
 
-**État initial : cadrage et test réseau PING uniquement. L’application métier reste à développer.**
+**État : cadrage, démo PING et module UDP/politiques d’accès testés. L’application métier reste à développer.**
 
 ## Responsabilités
 - Membre 1 : application Android Java, écrans et expérience utilisateur.
 - Membre 2 : serveur Java, PostgreSQL, logique métier et transactions.
-- Membre 3 : wilfriedsking1-commits — coordination, sécurité, transport UDP côté client et CI.
+- Membre 3 : wilfriedsoking1-commits — coordination, sécurité, transport UDP côté client et CI.
 
 ## Commencer
 1. Lire `docs/01-cahier-des-charges.md`.
@@ -36,5 +36,35 @@ Ne jamais leur confier de secrets ou de données personnelles réelles.
 Pas de développement direct sur `main` ni `dev`.
 
 ## Publication
-Compte cible : https://github.com/wilfriedsking1-commits
+Compte cible : https://github.com/wilfriedsoking1-commits
 Le dépôt distant n’est pas créé par cette archive. Voir `docs/06-demarrage-github.md`.
+
+
+## Livraison réseau et nouveau parcours
+Voir [common](common/README.md), [rapport réseau/sécurité](docs/11-rapport-reseau-securite.md) et [extension agences, reçus et guidage](docs/10-extension-agences-recus.md).
+Le nouveau parcours ajoute la recherche géographique, le reçu PDF et l’ouverture de Maps ; les exclusions précédentes sont remplacées pour ces points.
+
+## Authentification préparée
+Hachage PBKDF2 standard Java, sessions expirantes/révocables, orchestration de connexion,
+quotas bornés et validation GPS : composants serveur testés. Voir
+[guide](docs/12-authentification-et-sessions.md). Une preuve DTLS séparée est disponible ; aucune application
+métier complète n’est encore intégrée.
+
+## Preuve DTLS Java
+Le module [dtls](dtls/README.md) ajoute 12 scénarios de certificat, chiffrement,
+altération et rejeu, ainsi qu’une démo PING chiffrée. Voir
+[les limites d’intégration](docs/14-dtls-integration-et-validation.md).
+`DtlsMultiServer` prépare le transport multi-pair (32 canaux, cookie avant état,
+expiration d’inactivité) avec 5 scénarios supplémentaires ; le dispatch métier reste à
+brancher côté serveur. Android et la base PostgreSQL restent absents.
+
+## Validation complète de la partie autonome
+```powershell
+python scripts/verify_all.py
+```
+Codec JSON strict et assemblage DTLS/login/sessions : [protocol](protocol/README.md).
+Voir le [bilan et passage à l’équipe](docs/17-bilan-autonome-et-passage-equipe.md).
+Perte et doublons reproductibles : `scripts/udp_fault_proxy.py`.
+Limites et évolutions : [docs/integration/limites-et-evolutions.md](docs/integration/limites-et-evolutions.md).
+Audit et reste à faire : [docs/audits/rapport-finalisation-m3.md](docs/audits/rapport-finalisation-m3.md).
+Les tests utilisent des données fictives ; Android et PostgreSQL ne sont pas validés.
