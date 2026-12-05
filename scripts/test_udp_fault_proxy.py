@@ -125,7 +125,13 @@ def main():
             sock.sendto(b'TWICE', proxy.address())
             first, _ = sock.recvfrom(65535)
             second, _ = sock.recvfrom(65535)
+
             check(first == b'ECHO:TWICE' and second == b'ECHO:TWICE', 'duplicate differs')
+
+            deadline = time.monotonic() + 1.0
+            while proxy.stats['responses_duplicated'] < 1 and time.monotonic() < deadline:
+                time.sleep(0.01)
+
             check(proxy.stats['responses_duplicated'] == 1, 'duplicate not counted')
 
     def oversized_datagram_forwarded_intact():
