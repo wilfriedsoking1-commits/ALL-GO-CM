@@ -1,9 +1,260 @@
-# Android — M1
-Créer ici le projet Android Java/XML et son wrapper Gradle. Première sortie : APK
-installable sur téléphone. Puis intégrer le client UDP avec M3 et une IP configurable.
-Aucun projet Android compilable n’est encore fourni dans ce kit de cadrage.
-## Lancer un projet Android
-- Android Studio, JDK integre (jbr), minSdk 24, package cm.allgo
-- ouvrir le dossier mobile/ dans android studio
-- compiler : gradlew.bat assembleDebug (Windows)
-- Tester sur telephone : debogage USB,puis Run
+# Android — M1 (frontend)
+
+Projet Android **Java/XML** du module `mobile/` pour ALL GO CM.
+Branche de travail : `feature/android-mvp` — Pull Requests vers `dev`.
+
+**État : M01 → M06 + annulation (F07) implémentés et compilés.** L'interface est
+finalisée (fond blanc, cartes, écran détail, mode sombre). Le backend **M2
+(B01–B07, UDP/DTLS + PostgreSQL) est disponible sur `main`** ; le branchement
+réseau réel côté mobile reste à activer (voir « Connexion au serveur M2 »). Les
+données affichées en démonstration sont **fictives** et signalées comme telles
+dans l'interface. Les exigences du cahier des charges non encore couvertes sont
+listées dans « Limites connues / reste à faire ».
+
+## Prérequis
+
+- Android Studio avec SDK Android, JDK 17, **minSdk 24**.
+- Package : `cm.allgo`.
+- Téléphone physique en débogage USB, sur le **même réseau** que le serveur.
+  Depuis le téléphone, `127.0.0.1` ne désigne pas le PC.
+
+## Compiler et installer
+
+```powershell
+cd C:\Users\LENOVO\Documents\ALL-GO-CM\mobile
+.\gradlew.bat assembleDebug --console=plain
+```
+
+Résultat attendu : `BUILD SUCCESSFUL`.
+APK debug : `app/build/outputs/apk/debug/app-debug.apk`.
+
+Dans Android Studio : **Run** sur le téléphone connecté.
+
+## APK et installation
+
+- APK produit : `app/build/outputs/apk/debug/app-debug.apk`.
+- Installation par USB/ADB :
+
+  ```powershell
+  adb install -r app/build/outputs/apk/debug/app-debug.apk
+  ```
+
+- **Installation manuelle** (copie du fichier sur le téléphone) : Gradle marque
+  parfois l'APK `testOnly`, et Android refuse alors l'installation
+  (« Application non installée »). Pour un APK installable à la main :
+
+  ```powershell
+  .\gradlew.bat assembleDebug "-Pandroid.injected.testOnly=false" --console=plain
+  ```
+
+- APK de démonstration fourni avec le rendu : `allgo-cm-m1-ui-v4-debug.apk`
+  (SHA-256 `207633897C6C76A4BC35475B687593BCC0E2C6CD47DE0EF7B8335AC3284850CC`).
+  Cette version ajoute l'annulation (F07).
+
+## Parcours disponible
+
+```
+Accueil
+ ├─ Rechercher un départ → Résultats → Détail agence → Réserver → Confirmation
+ ├─ Mes réservations → Billet → Partager le reçu PDF / Annuler
+ ├─ Agences proches → position ou saisie manuelle
+ └─ PING → état du serveur
+```
+
+- **Recherche** : départ, destination, date `JJ/MM/AAAA`. Champs vides → `setError`
+  + `requestFocus()` + Toast « Champ obligatoire ».
+- **Résultats** : cartes avec agence, trajet, date, heure, prix en **XAF**, places.
+- **Détail** : récap complet + bouton **Réserver**.
+- **Confirmation** : référence de réservation et identifiant de demande (UUID).
+
+## Organisation du code
+
+| Chemin | Rôle |
+|---|---|
+| `cm/allgo/MainActivity.java` | Accueil, IP du serveur, PING, navigation. |
+| `cm/allgo/SearchActivity.java` | Saisie et validation des filtres. |
+| `cm/allgo/ResultsActivity.java` | Liste des offres, états chargement/erreur, pagination. |
+| `cm/allgo/DetailActivity.java` | Détail d'une offre + accès à la réservation. |
+| `cm/allgo/BookingActivity.java` | Réservation, reprises avec le même UUID. |
+| `cm/allgo/ConfirmationActivity.java` | Confirmation. |
+| `cm/allgo/MyBookingsActivity.java`, `TicketActivity.java` | Historique et billet. |
+| `cm/allgo/NearbyAgenciesActivity.java` | Agences proches (GPS + saisie manuelle). |
+| `cm/allgo/network/ApiClient.java` | Client UDP JSON asynchrone. |
+| `cm/allgo/network/ApiResult.java` | États `OK` / `ERROR` / `TIMEOUT` / `INVALID_RESPONSE`. |
+| `cm/allgo/network/OfferMapper.java` | JSON serveur → `Offer`, UTC → `Africa/Douala`, `nextCursor`. |
+| `cm/allgo/booking/` | Service de réservation, UUID persistant, historique, génération PDF. |
+| `cm/allgo/data/` | `DemoOffers`, `DemoAgencies` : **données fictives**. |
+| `cm/allgo/model/` | `Offer`, `Agency`. |
+
+## Données de démonstration
+
+`DemoOffers` fournit 3 offres fictives (Agence Démo Express / Confort / Voyages,
+07:00 / 09:30 / 13:00, 4000 / 5500 / 3500 XAF, 12 / 5 / 20 places).
+`DemoAgencies` fournit 6 agences fictives avec coordonnées.
+La date saisie est transmise et affichée ; sans date : « Non précisée ».
+Les offres restent identiques quelle que soit la date tant qu'il n'y a pas de serveur.
+
+## Réseau (M03)
+
+- `ApiClient` utilise un `ExecutorService` mono-thread ; le callback est appelé sur
+  le **thread UI** via `Handler(Looper.getMainLooper())`.
+- Enveloppe v1 : `{"v":1,"requestId":"UUID","action":"...","sessionToken":null,"payload":{...}}`.
+- Actions implémentées côté client : `PING`, `SEARCH_OFFERS` (prêt pour la réservation).
+- 3 envois maximum, attentes 1 s / 2 s / 4 s, délai absolu ~7 s, **même UUID et mêmes
+  octets** à chaque reprise. Réponses avec un autre `requestId` ignorées sans
+  prolonger le délai.
+- Tampon de 1201 octets : les datagrammes > 1200 octets sont rejetés.
+- Adresse IP configurable sur l'accueil et mémorisée dans `allgo_prefs` (`server_host`) ;
+  port par défaut **50000**.
+- Sans serveur : « Délai dépassé : serveur injoignable (mode démonstration) »,
+  l'application reste utilisable.
+
+> Le serveur de `network-demo/` répond à un PING **texte** (`PING <uuid>`), pas au JSON.
+> Le vrai PONG JSON nécessite le serveur M2 conforme à `docs/03-protocole-udp.md`.
+
+## Réservation (M04)
+
+- Un UUID de demande est généré puis conservé dans `SharedPreferences` tant que le
+  résultat n'est pas certain (`BookingRequestStore`).
+- `DemoBookingService` est **idempotent** : un même UUID ne crée qu'une seule
+  réservation. La case « Simuler une réponse perdue (test) » permet de vérifier le
+  scénario critique.
+- Réponse perdue → **« Résultat inconnu — vérifier le statut »**, jamais
+  « réservation échouée ». Le bouton **Vérifier le statut** retrouve la même référence.
+- `BookingService` est une interface : `DemoBookingService` sera remplacé par
+  `ApiBookingService` (`CREATE_BOOKING` / `GET_REQUEST_STATUS`) sans changer les écrans.
+
+## Historique, billet et PDF (M05)
+
+- `BookingHistoryStore` enregistre les réservations confirmées, une seule fois par
+  référence, et les affiche dans **Mes réservations**.
+- `ReceiptPdfGenerator` crée le reçu en PDF avec `PdfDocument` (A4) dans
+  `cacheDir/receipts/`, sans dépendance externe.
+- Partage via `FileProvider` (`<applicationId>.fileprovider`, `<cache-path>` `receipts/`)
+  et `Intent.ACTION_SEND` avec `FLAG_GRANT_READ_URI_PERMISSION`.
+
+## Annulation (F07)
+
+- Chaque réservation porte un **statut** (`CONFIRMED` / `CANCELLED`) et sa date
+  d'annulation, persistés dans `BookingHistoryStore`.
+- **Mes réservations** affiche une pastille de statut et un bouton **Annuler**
+  (absent si la réservation est déjà annulée), avec confirmation.
+- Le **billet** propose la même action et met à jour sa pastille après coup.
+- L'annulation est **idempotente** : appeler `cancelBooking` deux fois renvoie le
+  même état annulé sans second effet (aucune double restitution).
+- `BookingService.cancelBooking(...)` et `ApiClient.cancelBooking(...)`
+  (`CANCEL_BOOKING`, `bookingId`) préparent le branchement serveur ; la version
+  réelle restituera la place côté serveur.
+
+## Agences proches (M06)
+
+- `ACCESS_COARSE_LOCATION` demandé **uniquement** quand on appuie sur
+  « Utiliser ma position », avec justification si nécessaire.
+- Position récente (`NETWORK_PROVIDER`, puis `GPS_PROVIDER`) ou écoute avec timeout 5 s.
+- Distance **à vol d'oiseau** (Haversine) et tri par distance.
+- Refus ou position indisponible → **saisie manuelle** d'une ville, sans accent requis.
+- Aucune coordonnée n'est écrite dans Logcat.
+
+## Tests et preuves
+
+Vérifié le **05/12/2026** sur téléphone Android (TECNO BF6) :
+
+- `assembleDebug` → **BUILD SUCCESSFUL** ;
+- installation ADB → **Success**, APK sans `testOnly` ;
+- parcours démo complet : accueil → recherche → résultats → détail → réservation
+  → confirmation ;
+- historique, billet/PDF et agences proches ouverts sans erreur ;
+- mode sombre vérifié ;
+- **annulation (F07) validée le 06/12/2026** : confirmation, statut « Annulée »
+  persistant après redémarrage, bouton d'annulation masqué ensuite ; le billet
+  affiche la pastille « Annulée ».
+
+| Scénario | Résultat attendu |
+|---|---|
+| Recherche vide | Message clair, possibilité de corriger le filtre. |
+| Résultats | Agence, trajet, date, heure, prix XAF et places cohérents. |
+| Détail | Récap complet + bouton Réserver. |
+| Pas de serveur | Erreur compréhensible, application non bloquée pendant ~7 s. |
+| Réponse perdue | Résultat inconnu, même UUID, une seule réservation. |
+| Mes réservations | Ligne visible → billet → reçu PDF partagé. |
+| Annulation | Confirmation → statut « Annulée » persistant ; seconde annulation sans effet. |
+| GPS refusé | Saisie manuelle toujours possible. |
+| Agences proches | Liste triée par distance avec mention fictive. |
+
+## Captures
+
+Les captures de l'interface finale seront rangées dans `mobile/docs/captures/`
+(dossier de livraison actuel : `Desktop\allgocm\captures`) :
+
+| Écran | Fichier |
+|---|---|
+| Accueil | `01-accueil.png` |
+| Recherche | `02-recherche.png` |
+| Résultats | `03-resultats.png` |
+| Détail | `04-detail.png` |
+| Réservation | `05-reservation.png` |
+| Confirmation | `06-confirmation.png` |
+| Mes réservations | `07-mes-reservations.png` |
+| Billet / PDF | `08-billet.png` |
+| Billet annulé | `08-billet-annule.png` |
+| Agences proches | `09-agences-proches.png` |
+| Mode sombre | `10-mode-sombre.png` |
+
+Les images seront ajoutées au dépôt après la dernière passe de captures sur
+téléphone.
+
+## Connexion au serveur M2
+
+Le backend métier (**B01–B07**) est disponible dans `server/` sur la branche
+`main` : serveur Java **UDP / DTLS 1.2** connecté à **PostgreSQL** (transactions
+atomiques, idempotence persistante, sessions et rôles), port **50000**.
+Références : `server/README.md` et `docs/03-protocole-udp.md`.
+
+- Configurer `.env` à la racine (copier `.env.example`, **ne jamais commiter `.env`**).
+- Démarrage (mode UDP dev ou DTLS) :
+
+  ```powershell
+  $cp = "server/build;server/.deps/postgresql-42.7.5.jar;protocol/.deps/jackson-core-2.23.0.jar;dtls/.deps/*"
+  java -cp $cp cm.allgo.server.Main 0.0.0.0 50000
+  ```
+
+- Depuis le téléphone : saisir l'**IP LAN du PC** sur l'accueil, port **50000**,
+  téléphone et PC sur le **même Wi-Fi**. `127.0.0.1` désigne le téléphone, pas le PC.
+- Le contrat d'échange reste `docs/03-protocole-udp.md` (enveloppe v1, `requestId`,
+  `SEARCH_OFFERS`, `CREATE_BOOKING`, `GET_REQUEST_STATUS`).
+
+**Reste à activer côté mobile :**
+
+1. `EXTRA_USE_SERVER` dans `ResultsActivity` (aujourd'hui : données `DemoOffers`).
+2. Remplacer `DemoBookingService` par `ApiBookingService` (`CREATE_BOOKING` /
+   `GET_REQUEST_STATUS`) sans changer les écrans.
+3. Tester sur téléphone contre le vrai serveur et l'IP LAN.
+
+## Limites connues / reste à faire
+
+État réel du mobile face au cahier des charges (`docs/01-cahier-des-charges.md`) :
+
+| Exigence | État |
+|---|---|
+| F01 Inscription | À faire (aucun écran d'authentification). |
+| F02 Connexion / déconnexion | À faire. |
+| F03 Recherche | Partielle : origine, destination et date OK ; **filtre par mode et 5 catégories** (TAXI, MOTO, BUS, TRAIN, AVION) à ajouter. |
+| F04 Détail | Fait. |
+| F05 Réservation | Fait (démo idempotente). |
+| F06 Mes réservations | Fait. |
+| F07 Annulation | Fait en démo (statut, idempotence) ; restitution réelle côté serveur à brancher. |
+| F08 Administration | À faire (aucun écran admin). |
+| F09 Réseau | Client UDP prêt ; branchement métier réel à activer. |
+| F10 Reprise | Fait (« Vérifier le statut »). |
+
+Ordre de travail prévu : catégories (F03) → authentification (F01/F02) →
+administration (F08) → serveur réel (F09).
+
+## Git
+
+- Ne travailler que dans `mobile/` ; **ne pas ajouter** `dtls/`, `protocol/`, `scripts/`.
+- Commit par étape cohérente, puis `git push` sur `feature/android-mvp`.
+- `gh` n'est pas installé localement : ouvrir les PR depuis l'interface GitHub,
+  base `dev`, compare `feature/android-mvp`.
+- PR A : bootstrap Android. PR B : recherche et comparaison. PR C : connexion et
+  réservation (en attente du backend réel).

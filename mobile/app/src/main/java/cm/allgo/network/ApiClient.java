@@ -48,6 +48,18 @@ public final class ApiClient {
         send("PING", new JSONObject(), callback);
     }
 
+    /** Annulation idempotente (F07) : le serveur renvoie l'état annulé sans double restitution. */
+    public void cancelBooking(String bookingId, Callback callback) {
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("bookingId", bookingId);
+        } catch (JSONException e) {
+            deliver(callback, ApiResult.invalidResponse("payload d'annulation"));
+            return;
+        }
+        send("CANCEL_BOOKING", payload, callback);
+    }
+
     public void searchOffers(String from, String to, String date, String cursor,
                              int limit, Callback callback) {
         JSONObject payload = new JSONObject();

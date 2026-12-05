@@ -104,6 +104,19 @@
     <string name="ticket_share_helper">Le reçu PDF peut être partagé ou imprimé.</string>
     <string name="my_bookings_eyebrow">VOS VOYAGES</string>
     <string name="my_bookings_intro">Touchez une réservation pour ouvrir le billet et partager le reçu.</string>
+
+    <!-- Annulation (F07) -->
+    <string name="status_confirmed">Confirmée</string>
+    <string name="status_cancelled">Annulée</string>
+    <string name="btn_cancel_booking">Annuler</string>
+    <string name="cancel_confirm_title">Annuler la réservation ?</string>
+    <string name="cancel_confirm_message">La place sera restituée. Cette action est définitive.</string>
+    <string name="cancel_yes">Oui, annuler</string>
+    <string name="cancel_no">Conserver</string>
+    <string name="booking_cancelled">Réservation annulée.</string>
+    <string name="booking_already_cancelled">Cette réservation est déjà annulée.</string>
+    <string name="cancel_error">Annulation impossible : %1$s</string>
+    <string name="cancelling">Annulation en cours…</string>
     <string name="nearby_eyebrow">AUTOUR DE VOUS</string>
     <string name="nearby_manual_title">RECHERCHE MANUELLE</string>
 </resources>

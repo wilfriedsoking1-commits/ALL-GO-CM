@@ -11,4 +11,7 @@ public interface BookingService {
     void createBooking(BookingRequest request, boolean simulateLostResponse, Callback callback);
 
     void checkStatus(String requestId, Callback callback);
+
+    /** Annulation idempotente : annuler deux fois ne restitue qu'une seule place. */
+    void cancelBooking(String bookingId, Callback callback);
 }
