@@ -76,6 +76,8 @@
     <string name="home_eyebrow">VOYAGE INTERURBAIN</string>
     <string name="home_title">Voyagez simplement.</string>
     <string name="home_subtitle">Comparez les départs et réservez votre place en quelques secondes.</string>
+    <string name="home_chip_fast">Réservation en 2 min</string>
+    <string name="home_chip_pdf">Billet PDF</string>
     <string name="home_search_hero">Trouvez votre prochain départ</string>
     <string name="home_quick_access">ACCÈS RAPIDE</string>
     <string name="home_bookings_caption">Vos billets et reçus</string>
