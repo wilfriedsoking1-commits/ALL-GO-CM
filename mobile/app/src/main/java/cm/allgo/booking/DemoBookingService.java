@@ -9,6 +9,8 @@ import org.json.JSONException;
 
 import java.util.Locale;
 
+import cm.allgo.session.SessionStore;
+
 /**
  * Réservations FICTIVES, stockées localement.
  * Un même UUID ne crée qu'une seule réservation : la reprise est idempotente.
@@ -21,12 +23,14 @@ public final class DemoBookingService implements BookingService {
 
     private final SharedPreferences prefs;
     private final BookingHistoryStore history;
+    private final String requestPrefix;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     public DemoBookingService(Context context) {
-        prefs = context.getApplicationContext()
-                .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        history = new BookingHistoryStore(context.getApplicationContext());
+        Context app = context.getApplicationContext();
+        prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        history = new BookingHistoryStore(app);
+        requestPrefix = PREFIX + SessionStore.ownerKey(app) + "_";
     }
 
     @Override
@@ -34,10 +38,10 @@ public final class DemoBookingService implements BookingService {
                               Callback callback) {
         ui.postDelayed(() -> {
             String requestId = request.getRequestId();
-            String bookingId = prefs.getString(PREFIX + requestId, null);
+            String bookingId = prefs.getString(requestPrefix + requestId, null);
             if (bookingId == null) {
                 bookingId = "RES-DEMO-" + requestId.substring(0, 8).toUpperCase(Locale.US);
-                prefs.edit().putString(PREFIX + requestId, bookingId).apply();
+                prefs.edit().putString(requestPrefix + requestId, bookingId).apply();
             }
             if (simulateLostResponse) {
                 // La réservation existe mais la réponse est perdue : jamais « échoué ».
@@ -51,7 +55,7 @@ public final class DemoBookingService implements BookingService {
     @Override
     public void checkStatus(String requestId, Callback callback) {
         ui.postDelayed(() -> {
-            String bookingId = prefs.getString(PREFIX + requestId, null);
+            String bookingId = prefs.getString(requestPrefix + requestId, null);
             if (bookingId != null) {
                 callback.onResult(BookingResult.confirmed(bookingId));
             } else {

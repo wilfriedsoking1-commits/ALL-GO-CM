@@ -119,4 +119,46 @@
     <string name="cancelling">Annulation en cours…</string>
     <string name="nearby_eyebrow">AUTOUR DE VOUS</string>
     <string name="nearby_manual_title">RECHERCHE MANUELLE</string>
+
+    <!-- Authentification (F01/F02) -->
+    <string name="auth_eyebrow">MON COMPTE</string>
+    <string name="auth_login_title">Connexion</string>
+    <string name="auth_register_title">Créer un compte</string>
+    <string name="auth_intro">Connectez-vous pour réserver et retrouver vos billets.</string>
+    <string name="auth_mode_login">Connexion</string>
+    <string name="auth_mode_register">Inscription</string>
+    <string name="auth_name_label">NOM AFFICHÉ</string>
+    <string name="auth_name_hint">Ex : Awa N.</string>
+    <string name="auth_email_label">ADRESSE E-MAIL</string>
+    <string name="auth_email_hint">vous@exemple.cm</string>
+    <string name="auth_password_label">MOT DE PASSE</string>
+    <string name="auth_password_hint">12 caractères minimum</string>
+    <string name="btn_login">Se connecter</string>
+    <string name="btn_register">Créer le compte</string>
+    <string name="auth_error_name">Renseigne ton nom</string>
+    <string name="auth_error_email">Renseigne une adresse e-mail valide</string>
+    <string name="auth_error_password">Mot de passe : 12 caractères minimum</string>
+    <string name="auth_error_credentials">E-mail ou mot de passe incorrect</string>
+    <string name="auth_error_exists">Un compte existe déjà avec cet e-mail</string>
+    <string name="auth_error_generic">Connexion impossible : %1$s</string>
+    <string name="auth_working">Vérification…</string>
+    <string name="auth_success">Bienvenue %1$s</string>
+    <string name="auth_server_notice">Comptes gérés par le serveur ALL GO CM (port 50000).</string>
+    <string name="auth_server_missing">Serveur non configuré — renseigne l\'adresse IP sur l\'accueil.</string>
+    <string name="auth_server_ok">Serveur : %1$s:%2$d</string>
+    <string name="auth_error_server_missing">Adresse du serveur non configurée. Renseigne l\'IP sur l\'accueil.</string>
+    <string name="auth_error_server_unreachable">Serveur injoignable. Vérifie l\'IP et que le serveur est démarré.</string>
+    <string name="auth_error_rate_limited">Trop de tentatives. Réessaie dans une minute.</string>
+    <string name="auth_error_register_rejected">Inscription refusée : %1$s</string>
+    <string name="auth_error_bad_session">Réponse de connexion incomplète (jeton absent).</string>
+
+    <string name="account_label">MON COMPTE</string>
+    <string name="account_guest">Mode invité</string>
+    <string name="account_guest_hint">Connecte-toi pour réserver et retrouver tes billets.</string>
+    <string name="btn_login_open">Se connecter</string>
+    <string name="btn_logout">Se déconnecter</string>
+    <string name="logout_confirm_title">Se déconnecter ?</string>
+    <string name="logout_confirm_message">Tes réservations restent liées à ce compte. Tu pourras les retrouver en te reconnectant.</string>
+    <string name="logout_yes">Oui, se déconnecter</string>
+    <string name="logged_out">Déconnecté.</string>
 </resources>

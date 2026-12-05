@@ -6,8 +6,9 @@ import android.content.SharedPreferences;
 import java.util.UUID;
 
 import cm.allgo.model.Offer;
+import cm.allgo.session.SessionStore;
 
-/** Conserve l'UUID d'une demande non résolue, y compris après redémarrage. */
+/** Conserve l'UUID d'une demande non résolue, isolé par compte (F05/F06). */
 public final class BookingRequestStore {
 
     private static final String PREFS = "allgo_booking";
@@ -15,39 +16,44 @@ public final class BookingRequestStore {
     private static final String KEY_OFFER_KEY = "pending_offer_key";
 
     private final SharedPreferences prefs;
+    private final String keyRequestId;
+    private final String keyOfferKey;
 
     public BookingRequestStore(Context context) {
-        prefs = context.getApplicationContext()
-                .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        Context app = context.getApplicationContext();
+        prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String owner = SessionStore.ownerKey(app);
+        keyRequestId = KEY_REQUEST_ID + "_" + owner;
+        keyOfferKey = KEY_OFFER_KEY + "_" + owner;
     }
 
     /** Réutilise l'UUID existant si la même offre est toujours en attente. */
     public BookingRequest getOrCreate(Offer offer) {
         String key = keyOf(offer);
-        String id = prefs.getString(KEY_REQUEST_ID, null);
-        if (id == null || !key.equals(prefs.getString(KEY_OFFER_KEY, null))) {
+        String id = prefs.getString(keyRequestId, null);
+        if (id == null || !key.equals(prefs.getString(keyOfferKey, null))) {
             id = UUID.randomUUID().toString();
             prefs.edit()
-                    .putString(KEY_REQUEST_ID, id)
-                    .putString(KEY_OFFER_KEY, key)
+                    .putString(keyRequestId, id)
+                    .putString(keyOfferKey, key)
                     .apply();
         }
         return new BookingRequest(id, offer);
     }
 
     public boolean hasPendingFor(Offer offer) {
-        String id = prefs.getString(KEY_REQUEST_ID, null);
-        return id != null && keyOf(offer).equals(prefs.getString(KEY_OFFER_KEY, null));
+        String id = prefs.getString(keyRequestId, null);
+        return id != null && keyOf(offer).equals(prefs.getString(keyOfferKey, null));
     }
 
     public String pendingRequestId() {
-        return prefs.getString(KEY_REQUEST_ID, null);
+        return prefs.getString(keyRequestId, null);
     }
 
     public void markResolved() {
         prefs.edit()
-                .remove(KEY_REQUEST_ID)
-                .remove(KEY_OFFER_KEY)
+                .remove(keyRequestId)
+                .remove(keyOfferKey)
                 .apply();
     }
 

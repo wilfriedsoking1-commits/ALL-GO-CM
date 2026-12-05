@@ -1,27 +1,35 @@
 package cm.allgo;
 
-import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.widget.EditText;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.google.android.material.button.MaterialButton;
+
 import cm.allgo.network.ApiClient;
 import cm.allgo.network.ApiResult;
+import cm.allgo.network.ServerConfig;
+import cm.allgo.session.ServerAuthService;
+import cm.allgo.session.SessionStore;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final String PREFS_NAME = "allgo_prefs";
-    private static final String KEY_SERVER_HOST = "server_host";
-
     private ApiClient apiClient;
+    private ServerAuthService authService;
+    private SessionStore session;
+
+    private TextView textAccountName;
+    private TextView textAccountHint;
+    private MaterialButton btnAccountAction;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -34,10 +42,16 @@ public class MainActivity extends AppCompatActivity {
             return insets;
         });
 
-        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        authService = new ServerAuthService(this);
+        session = new SessionStore(this);
+
+        textAccountName = findViewById(R.id.textAccountName);
+        textAccountHint = findViewById(R.id.textAccountHint);
+        btnAccountAction = findViewById(R.id.btnAccountAction);
+
         EditText inputHost = findViewById(R.id.inputServerHost);
         TextView status = findViewById(R.id.textConnectionStatus);
-        inputHost.setText(prefs.getString(KEY_SERVER_HOST, ""));
+        inputHost.setText(ServerConfig.host(this));
 
         apiClient = new ApiClient();
 
@@ -50,6 +64,8 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.btnNearby).setOnClickListener(v ->
                 startActivity(new Intent(MainActivity.this, NearbyAgenciesActivity.class)));
 
+        btnAccountAction.setOnClickListener(v -> onAccountAction());
+
         findViewById(R.id.btnPing).setOnClickListener(v -> {
             String host = inputHost.getText().toString().trim();
             if (host.isEmpty()) {
@@ -57,7 +73,7 @@ public class MainActivity extends AppCompatActivity {
                 inputHost.requestFocus();
                 return;
             }
-            prefs.edit().putString(KEY_SERVER_HOST, host).apply();
+            ServerConfig.save(this, host);
             apiClient.configure(host, ApiClient.DEFAULT_PORT);
             status.setText(R.string.ping_sending);
             apiClient.ping((ApiResult result) -> {
@@ -71,7 +87,57 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        refreshAccount();
+    }
+
+    private void refreshAccount() {
+        if (textAccountName == null || textAccountHint == null || btnAccountAction == null) {
+            return;
+        }
+        if (session != null && session.isLoggedIn()) {
+            String name = session.getDisplayName();
+            String email = session.getEmail();
+            if (name == null || name.trim().isEmpty()) {
+                name = email;
+            }
+            textAccountName.setText(name);
+            textAccountHint.setText(email == null ? "" : email);
+            btnAccountAction.setText(R.string.btn_logout);
+        } else {
+            textAccountName.setText(R.string.account_guest);
+            textAccountHint.setText(R.string.account_guest_hint);
+            btnAccountAction.setText(R.string.btn_login_open);
+        }
+    }
+
+    private void onAccountAction() {
+        if (session == null || !session.isLoggedIn()) {
+            startActivity(new Intent(MainActivity.this, AuthActivity.class));
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.logout_confirm_title)
+                .setMessage(R.string.logout_confirm_message)
+                .setPositiveButton(R.string.logout_yes, (dialog, which) -> logout())
+                .setNegativeButton(R.string.cancel_no, null)
+                .show();
+    }
+
+    private void logout() {
+        btnAccountAction.setEnabled(false);
+        authService.logout(result -> {
+            if (isFinishing() || isDestroyed()) return;
+            btnAccountAction.setEnabled(true);
+            refreshAccount();
+            Toast.makeText(this, R.string.logged_out, Toast.LENGTH_SHORT).show();
+        });
+    }
+
+    @Override
     protected void onDestroy() {
+        if (authService != null) authService.shutdown();
         if (apiClient != null) apiClient.shutdown();
         super.onDestroy();
     }

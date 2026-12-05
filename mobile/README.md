@@ -3,12 +3,14 @@
 Projet Android **Java/XML** du module `mobile/` pour ALL GO CM.
 Branche de travail : `feature/android-mvp` — Pull Requests vers `dev`.
 
-**État : M01 → M06 + annulation (F07) implémentés et compilés.** L'interface est
-finalisée (fond blanc, cartes, écran détail, mode sombre). Le backend **M2
-(B01–B07, UDP/DTLS + PostgreSQL) est disponible sur `main`** ; le branchement
-réseau réel côté mobile reste à activer (voir « Connexion au serveur M2 »). Les
-données affichées en démonstration sont **fictives** et signalées comme telles
-dans l'interface. Les exigences du cahier des charges non encore couvertes sont
+**État : M01 → M06 + annulation (F07) + authentification (F01/F02) implémentés
+et compilés.** L'interface est finalisée (fond blanc, cartes, écran détail,
+mode sombre). **L'inscription, la connexion et la déconnexion passent par le
+serveur réel** (`REGISTER`, `LOGIN`, `LOGOUT`) ; aucun compte n'est stocké
+localement. La recherche et la réservation restent en **démonstration** tant que
+le serveur n'est pas joignable (voir « Connexion au serveur M2 »). Les données
+affichées en démonstration sont **fictives** et signalées comme telles dans
+l'interface. Les exigences du cahier des charges non encore couvertes sont
 listées dans « Limites connues / reste à faire ».
 
 ## Prérequis
@@ -47,9 +49,12 @@ Dans Android Studio : **Run** sur le téléphone connecté.
   .\gradlew.bat assembleDebug "-Pandroid.injected.testOnly=false" --console=plain
   ```
 
-- APK de démonstration fourni avec le rendu : `allgo-cm-m1-ui-v4-debug.apk`
-  (SHA-256 `207633897C6C76A4BC35475B687593BCC0E2C6CD47DE0EF7B8335AC3284850CC`).
-  Cette version ajoute l'annulation (F07).
+- APK de démonstration fourni avec le rendu : `allgo-cm-m1-ui-v5-debug.apk`
+  (SHA-256 `13FCD54145EDADD2CB899457CA9E23C79B5F80BE1205B9A7A5DD6ADDD604160E`).
+  Cette version ajoute l'inscription, la connexion et la déconnexion contre le
+  serveur réel, et isole les réservations par compte.
+- Versions précédentes conservées : `allgo-cm-m1-ui-v4-debug.apk` (F07),
+  `allgo-cm-m1-ui-v3-debug.apk`, `allgo-cm-m1-ui-v2-debug.apk`.
 
 ## Parcours disponible
 
@@ -58,6 +63,7 @@ Accueil
  ├─ Rechercher un départ → Résultats → Détail agence → Réserver → Confirmation
  ├─ Mes réservations → Billet → Partager le reçu PDF / Annuler
  ├─ Agences proches → position ou saisie manuelle
+ ├─ Mon compte → Inscription / Connexion → Déconnexion
  └─ PING → état du serveur
 ```
 
@@ -71,7 +77,11 @@ Accueil
 
 | Chemin | Rôle |
 |---|---|
-| `cm/allgo/MainActivity.java` | Accueil, IP du serveur, PING, navigation. |
+| `cm/allgo/MainActivity.java` | Accueil, IP du serveur, PING, carte compte, navigation. |
+| `cm/allgo/AuthActivity.java` | Inscription (F01), connexion (F02), messages serveur. |
+| `cm/allgo/session/ServerAuthService.java` | `REGISTER` → `LOGIN`, `LOGOUT`, mapping des erreurs. |
+| `cm/allgo/session/SessionStore.java` | Jeton, e-mail, nom, expiration, clé de compte. |
+| `cm/allgo/network/ServerConfig.java` | Adresse du serveur mémorisée (`allgo_prefs`). |
 | `cm/allgo/SearchActivity.java` | Saisie et validation des filtres. |
 | `cm/allgo/ResultsActivity.java` | Liste des offres, états chargement/erreur, pagination. |
 | `cm/allgo/DetailActivity.java` | Détail d'une offre + accès à la réservation. |
@@ -111,6 +121,31 @@ Les offres restent identiques quelle que soit la date tant qu'il n'y a pas de se
 
 > Le serveur de `network-demo/` répond à un PING **texte** (`PING <uuid>`), pas au JSON.
 > Le vrai PONG JSON nécessite le serveur M2 conforme à `docs/03-protocole-udp.md`.
+
+## Authentification (F01/F02)
+
+- **Serveur réel uniquement** : `ServerAuthService` envoie `REGISTER`
+  (`email`, `displayName`, `password`), puis enchaîne automatiquement sur
+  `LOGIN` car `REGISTER` ne renvoie que l'`userId` ; `LOGIN` fournit
+  `sessionToken` et `expiresAt`.
+- Le jeton est conservé dans les `SharedPreferences` privées de l'application
+  (`allgo_session`) et joint aux requêtes privées. Aucun mot de passe n'est
+  stocké et aucun compte local de secours n'existe.
+- Le serveur ne renvoie pas le nom affiché dans `LOGIN` : l'application le
+  mémorise localement pour l'e-mail concerné (`allgo_profiles`).
+- **Déconnexion** : la session locale est effacée immédiatement, puis `LOGOUT`
+  révoque le jeton côté serveur en arrière-plan (sans bloquer l'interface).
+- **Isolation par compte** : `SessionStore.ownerKey` dérive une clé de l'e-mail
+  connecté. Historique, UUID de reprise et réservations démo sont séparés par
+  compte ; sans session, ils restent dans l'espace « invité ».
+- Erreurs traduites : serveur non configuré, serveur injoignable, identifiants
+  invalides, e-mail déjà utilisé, trop de tentatives, réponse incomplète.
+- L'adresse du serveur se renseigne sur l'accueil (**CONNEXION SERVEUR**) et
+  s'applique aussi à l'écran d'authentification.
+
+> Parcours validé de bout en bout le 05/12/2026 depuis un téléphone physique,
+> en Wi-Fi partagé avec le PC, contre une instance du code `origin/main`
+> (serveur UDP + PostgreSQL). Voir les tests réalisés plus bas.
 
 ## Réservation (M04)
 
@@ -168,6 +203,13 @@ Vérifié le **05/12/2026** sur téléphone Android (TECNO BF6) :
 - **annulation (F07) validée le 06/12/2026** : confirmation, statut « Annulée »
   persistant après redémarrage, bouton d'annulation masqué ensuite ; le billet
   affiche la pastille « Annulée ».
+- **authentification (F01/F02) validée de bout en bout le 05/12/2026** depuis le
+  téléphone contre une instance réelle (`origin/main` + PostgreSQL temporaire) :
+  inscription (le serveur exige 12 caractères minimum), connexion automatique
+  avec nom affiché, déconnexion confirmée (retour « Mode invité »), puis
+  reconnexion avec le même compte. Côté PC, le même contrat a été vérifié :
+  inscription, doublon refusé (`BAD_REQUEST`), connexion, mauvais mot de passe
+  refusé (`UNAUTHENTICATED`), déconnexion et reconnexion.
 
 | Scénario | Résultat attendu |
 |---|---|
@@ -178,6 +220,9 @@ Vérifié le **05/12/2026** sur téléphone Android (TECNO BF6) :
 | Réponse perdue | Résultat inconnu, même UUID, une seule réservation. |
 | Mes réservations | Ligne visible → billet → reçu PDF partagé. |
 | Annulation | Confirmation → statut « Annulée » persistant ; seconde annulation sans effet. |
+| Connexion sans serveur | Message « Serveur injoignable » après le délai, formulaire réutilisable. |
+| Inscription serveur | Compte créé, connexion automatique, nom affiché sur l'accueil. |
+| Déconnexion | Confirmation, retour « Mode invité », jeton révoqué côté serveur. |
 | GPS refusé | Saisie manuelle toujours possible. |
 | Agences proches | Liste triée par distance avec mention fictive. |
 
@@ -197,8 +242,11 @@ Les captures de l'interface finale seront rangées dans `mobile/docs/captures/`
 | Mes réservations | `07-mes-reservations.png` |
 | Billet / PDF | `08-billet.png` |
 | Billet annulé | `08-billet-annule.png` |
-| Agences proches | `09-agences-proches.png` |
-| Mode sombre | `10-mode-sombre.png` |
+| Mon compte (accueil) | `09-mon-compte.png` |
+| Authentification serveur | `10-auth-serveur.png` |
+| Agences proches | `11-agences-proches.png` |
+| Mode sombre | `12-mode-sombre.png` |
+| Compte connecté (serveur réel) | `13-compte-connecte.png` |
 
 Les images seront ajoutées au dépôt après la dernière passe de captures sur
 téléphone.
@@ -223,12 +271,20 @@ Références : `server/README.md` et `docs/03-protocole-udp.md`.
 - Le contrat d'échange reste `docs/03-protocole-udp.md` (enveloppe v1, `requestId`,
   `SEARCH_OFFERS`, `CREATE_BOOKING`, `GET_REQUEST_STATUS`).
 
+**Branché côté mobile :**
+
+1. Authentification F01/F02 (`REGISTER`, `LOGIN`, `LOGOUT`) — voir
+   « Authentification (F01/F02) ».
+2. Session et jeton joints aux requêtes ; réservations isolées par compte.
+
 **Reste à activer côté mobile :**
 
 1. `EXTRA_USE_SERVER` dans `ResultsActivity` (aujourd'hui : données `DemoOffers`).
 2. Remplacer `DemoBookingService` par `ApiBookingService` (`CREATE_BOOKING` /
-   `GET_REQUEST_STATUS`) sans changer les écrans.
-3. Tester sur téléphone contre le vrai serveur et l'IP LAN.
+   `GET_REQUEST_STATUS`, puis `CANCEL_BOOKING`) sans changer les écrans.
+3. Tester le parcours complet recherche → réservation → annulation sur
+   téléphone contre le vrai serveur et l'IP LAN (l'authentification est déjà
+   validée de bout en bout).
 
 ## Limites connues / reste à faire
 
@@ -236,25 +292,27 @@ Références : `server/README.md` et `docs/03-protocole-udp.md`.
 
 | Exigence | État |
 |---|---|
-| F01 Inscription | À faire (aucun écran d'authentification). |
-| F02 Connexion / déconnexion | À faire. |
-| F03 Recherche | Partielle : origine, destination et date OK ; **filtre par mode et 5 catégories** (TAXI, MOTO, BUS, TRAIN, AVION) à ajouter. |
+| F01 Inscription | Fait contre le serveur réel (`REGISTER` + `LOGIN`), testé de bout en bout sur téléphone. |
+| F02 Connexion / déconnexion | Fait contre le serveur réel (`LOGIN`, `LOGOUT`), testé de bout en bout ; jeton et expiration gérés. |
+| F03 Recherche | Fait pour les **bus** (origine, destination, date), conformément au choix du projet : la rubrique des autres catégories a été retirée. |
 | F04 Détail | Fait. |
-| F05 Réservation | Fait (démo idempotente). |
-| F06 Mes réservations | Fait. |
+| F05 Réservation | Fait (démo idempotente, isolée par compte). |
+| F06 Mes réservations | Fait (historique isolé par compte). |
 | F07 Annulation | Fait en démo (statut, idempotence) ; restitution réelle côté serveur à brancher. |
 | F08 Administration | À faire (aucun écran admin). |
-| F09 Réseau | Client UDP prêt ; branchement métier réel à activer. |
+| F09 Réseau | PING, authentification et session branchés ; recherche/réservation métier à activer. |
 | F10 Reprise | Fait (« Vérifier le statut »). |
 
-Ordre de travail prévu : catégories (F03) → authentification (F01/F02) →
-administration (F08) → serveur réel (F09).
+Ordre de travail prévu : administration (F08) → recherche et réservation
+réelles (F09). Le périmètre reste **bus uniquement**.
 
 ## Git
 
 - Ne travailler que dans `mobile/` ; **ne pas ajouter** `dtls/`, `protocol/`, `scripts/`.
-- Commit par étape cohérente, puis `git push` sur `feature/android-mvp`.
+- Commit par étape cohérente **après accord explicite** ; ne pousser que si la
+  demande « push » est écrite.
+- Flux : branche `feature/*` → PR vers `dev` → `main`. Ne pas toucher `main`.
 - `gh` n'est pas installé localement : ouvrir les PR depuis l'interface GitHub,
   base `dev`, compare `feature/android-mvp`.
-- PR A : bootstrap Android. PR B : recherche et comparaison. PR C : connexion et
-  réservation (en attente du backend réel).
+- PR A : bootstrap Android. PR B : recherche, réservation et annulation. PR C :
+  authentification serveur (F01/F02) et isolation par compte.
