@@ -35,3 +35,7 @@ __pycache__/
 
 # JSON protocol dependency cache
 protocol/.deps/
+
+# Server downloaded dependencies and ephemeral local lab certs
+server/.deps/
+server/.lab/
