@@ -23,3 +23,15 @@ local.properties
 *.log
 .DS_Store
 Thumbs.db
+
+
+# DTLS downloaded dependencies and ephemeral private lab material
+dtls/.deps/
+dtls/.lab/
+
+# Python test cache
+__pycache__/
+*.pyc
+
+# JSON protocol dependency cache
+protocol/.deps/

@@ -1,0 +1,32 @@
+[
+  {
+    "v": 1,
+    "requestId": "838ef290-9312-4f61-8fd6-bd3f0f4e26ef",
+    "action": "PING",
+    "sessionToken": null,
+    "payload": {}
+  },
+  {
+    "v": 1,
+    "requestId": "fa1a210b-d9eb-4a65-bc78-63d1ec16300f",
+    "action": "SEARCH_AGENCIES",
+    "payload": {
+      "service": "BUS",
+      "city": "Yaoundé",
+      "limit": 5
+    }
+  },
+  {
+    "v": 1,
+    "requestId": "09e5def5-7f4f-4504-a345-06d24a907c2b",
+    "action": "SEARCH_OFFERS",
+    "payload": {
+      "mode": "BUS",
+      "origin": "Yaoundé",
+      "destination": "Douala",
+      "date": "2026-12-10",
+      "cursor": null,
+      "limit": 5
+    }
+  }
+]
