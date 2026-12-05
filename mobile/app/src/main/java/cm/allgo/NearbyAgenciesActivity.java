@@ -1,6 +1,7 @@
 package cm.allgo;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.location.Location;
@@ -132,7 +133,13 @@ public class NearbyAgenciesActivity extends AppCompatActivity {
         }
     }
 
+    @SuppressLint("MissingPermission")
     private void readLocation() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION)
+                != PackageManager.PERMISSION_GRANTED) {
+            textStatus.setText(R.string.location_denied);
+            return;
+        }
         Location location = null;
         if (locationManager != null) {
             try {

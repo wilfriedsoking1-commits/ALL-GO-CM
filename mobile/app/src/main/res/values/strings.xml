@@ -71,4 +71,37 @@
     <string name="location_rationale">La position sert uniquement à trier les agences. Elle n\'est jamais envoyée.</string>
     <string name="distance_km">À %1$.1f km</string>
     <string name="no_agencies">Aucune agence trouvée</string>
+
+    <!-- Refonte de l'interface : libellés d'accompagnement. -->
+    <string name="home_eyebrow">VOYAGE INTERURBAIN</string>
+    <string name="home_title">Voyagez simplement.</string>
+    <string name="home_subtitle">Comparez les départs et réservez votre place en quelques secondes.</string>
+    <string name="home_search_hero">Trouvez votre prochain départ</string>
+    <string name="home_quick_access">ACCÈS RAPIDE</string>
+    <string name="home_bookings_caption">Vos billets et reçus</string>
+    <string name="home_nearby_caption">Autour de vous</string>
+    <string name="home_server_title">CONNEXION SERVEUR</string>
+    <string name="home_server_subtitle">Testez la liaison UDP avec le serveur M2 (port 50000).</string>
+    <string name="home_footer">ALL GO CM · Cameroun · Données de démonstration</string>
+
+    <string name="search_eyebrow">RECHERCHE</string>
+    <string name="search_intro">Renseignez votre trajet. Le départ et la destination sont obligatoires.</string>
+    <string name="search_date_helper">Facultatif : sans date, tous les départs sont affichés.</string>
+    <string name="search_from_label">DÉPART</string>
+    <string name="search_to_label">DESTINATION</string>
+    <string name="search_date_label">DATE DU VOYAGE</string>
+
+    <string name="results_eyebrow">DÉPARTS DISPONIBLES</string>
+    <string name="detail_eyebrow">DÉTAIL DU DÉPART</string>
+    <string name="detail_price_label">PRIX DU BILLET</string>
+    <string name="booking_eyebrow">RÉSERVATION</string>
+    <string name="booking_simulation_helper">Option de test : le résultat de la réservation n\'est pas modifié.</string>
+    <string name="confirmation_eyebrow">BILLET CONFIRMÉ</string>
+    <string name="confirmation_subtitle">Votre place est enregistrée. Retrouvez votre billet dans Mes réservations.</string>
+    <string name="ticket_eyebrow">VOTRE BILLET</string>
+    <string name="ticket_share_helper">Le reçu PDF peut être partagé ou imprimé.</string>
+    <string name="my_bookings_eyebrow">VOS VOYAGES</string>
+    <string name="my_bookings_intro">Touchez une réservation pour ouvrir le billet et partager le reçu.</string>
+    <string name="nearby_eyebrow">AUTOUR DE VOUS</string>
+    <string name="nearby_manual_title">RECHERCHE MANUELLE</string>
 </resources>
