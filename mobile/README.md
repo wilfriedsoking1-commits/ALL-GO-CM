@@ -3,11 +3,13 @@
 Projet Android **Java/XML** du module `mobile/` pour ALL GO CM.
 Branche de travail : `feature/android-mvp` — Pull Requests vers `dev`.
 
-**État : M01 → M06 + annulation (F07) + authentification (F01/F02) implémentés
-et compilés.** L'interface est finalisée (fond blanc, cartes, écran détail,
-mode sombre). **L'inscription, la connexion et la déconnexion passent par le
-serveur réel** (`REGISTER`, `LOGIN`, `LOGOUT`) ; aucun compte n'est stocké
-localement. La recherche et la réservation restent en **démonstration** tant que
+**État : M01 → M06 + annulation (F07) + authentification (F01/F02) +
+administration (F08/M06) implémentés et compilés.** L'interface est finalisée
+(fond blanc, cartes, écran détail, mode sombre). **L'inscription, la connexion
+et la déconnexion passent par le serveur réel** (`REGISTER`, `LOGIN`, `LOGOUT`) ;
+aucun compte n'est stocké localement. **L'écran Administration interroge le
+serveur réel** (`ADMIN_LIST_BOOKINGS`, `ADMIN_DISABLE_OFFER`) et le refus de
+rôle est contrôlé côté serveur. La recherche et la réservation restent en **démonstration** tant que
 le serveur n'est pas joignable (voir « Connexion au serveur M2 »). Les données
 affichées en démonstration sont **fictives** et signalées comme telles dans
 l'interface. Les exigences du cahier des charges non encore couvertes sont
@@ -49,12 +51,19 @@ Dans Android Studio : **Run** sur le téléphone connecté.
   .\gradlew.bat assembleDebug "-Pandroid.injected.testOnly=false" --console=plain
   ```
 
-- APK de démonstration fourni avec le rendu : `allgo-cm-m1-ui-v5-debug.apk`
-  (SHA-256 `13FCD54145EDADD2CB899457CA9E23C79B5F80BE1205B9A7A5DD6ADDD604160E`).
-  Cette version ajoute l'inscription, la connexion et la déconnexion contre le
-  serveur réel, et isole les réservations par compte.
-- Versions précédentes conservées : `allgo-cm-m1-ui-v4-debug.apk` (F07),
-  `allgo-cm-m1-ui-v3-debug.apk`, `allgo-cm-m1-ui-v2-debug.apk`.
+- APK de démonstration fourni avec le rendu : `allgo-cm-m1-ui-v6-debug.apk`
+  (SHA-256 `FC5F9B27FED4803F391CB25DCCF003F68648CDF224F520ED30BFEBBCDD924535`,
+  **7 112 059 octets**). Cette version ajoute l'**administration** :
+  ouverture depuis « Mon compte », liste des réservations
+  (`ADMIN_LIST_BOOKINGS`), désactivation d'un départ
+  (`ADMIN_DISABLE_OFFER`) avec confirmation et validation d'UUID. Le refus
+  d'un voyageur est renvoyé par le serveur (`FORBIDDEN`) et affiché
+  « Accès réservé aux administrateurs. »
+- Versions précédentes conservées : `allgo-cm-m1-ui-v5-debug.apk`
+  (authentification F01/F02 ; SHA-256
+  `13FCD54145EDADD2CB899457CA9E23C79B5F80BE1205B9A7A5DD6ADDD604160E`),
+  `allgo-cm-m1-ui-v4-debug.apk` (F07), `allgo-cm-m1-ui-v3-debug.apk`,
+  `allgo-cm-m1-ui-v2-debug.apk`.
 
 ## Parcours disponible
 
@@ -89,6 +98,9 @@ Accueil
 | `cm/allgo/ConfirmationActivity.java` | Confirmation. |
 | `cm/allgo/MyBookingsActivity.java`, `TicketActivity.java` | Historique et billet. |
 | `cm/allgo/NearbyAgenciesActivity.java` | Agences proches (GPS + saisie manuelle). |
+| `cm/allgo/AdminActivity.java` | Écran Administration (F08) : liste, désactivation, erreurs. |
+| `cm/allgo/admin/AdminService.java` | `ADMIN_LIST_BOOKINGS`, `ADMIN_DISABLE_OFFER`, rôle et erreurs. |
+| `cm/allgo/admin/AdminBooking.java` | Modèle d'une réservation admin. |
 | `cm/allgo/network/ApiClient.java` | Client UDP JSON asynchrone. |
 | `cm/allgo/network/ApiResult.java` | États `OK` / `ERROR` / `TIMEOUT` / `INVALID_RESPONSE`. |
 | `cm/allgo/network/OfferMapper.java` | JSON serveur → `Offer`, UTC → `Africa/Douala`, `nextCursor`. |
@@ -190,6 +202,24 @@ Les offres restent identiques quelle que soit la date tant qu'il n'y a pas de se
 - Refus ou position indisponible → **saisie manuelle** d'une ville, sans accent requis.
 - Aucune coordonnée n'est écrite dans Logcat.
 
+## Administration (F08 / M06)
+
+- **Accès** : carte « Mon compte » → bouton **Administration**, visible quand une
+  session est ouverte. L'écran rappelle que chaque action est contrôlée par le
+  serveur.
+- **Liste** : `ApiClient.adminListBookings(cursor, limit)` envoie
+  `ADMIN_LIST_BOOKINGS` et `AdminService` traduit chaque ligne (référence, statut,
+  trajet, date/heure, agence, départ, prix XAF) dans `AdminBooking`. Pagination
+  par `nextCursor` et bouton **Charger plus**.
+- **Désactivation** : bouton **Désactiver** sur une carte ou saisie d'un UUID de
+  départ dans le champ dédié, avec **dialogue de confirmation**. L'UUID est
+  validé côté application avant l'envoi (`ADMIN_DISABLE_OFFER`).
+- **Sécurité** : le serveur vérifie le rôle du jeton. Un voyageur reçoit
+  `FORBIDDEN` et l'écran affiche « Accès réservé aux administrateurs. » ;
+  aucune donnée admin n'est renvoyée.
+- Erreurs traduites : `UNAUTHENTICATED` (reconnexion), `NO_SERVER`,
+  `SERVER_UNREACHABLE`, `ERROR`.
+
 ## Tests et preuves
 
 Vérifié le **05/12/2026** sur téléphone Android (TECNO BF6) :
@@ -210,6 +240,15 @@ Vérifié le **05/12/2026** sur téléphone Android (TECNO BF6) :
   reconnexion avec le même compte. Côté PC, le même contrat a été vérifié :
   inscription, doublon refusé (`BAD_REQUEST`), connexion, mauvais mot de passe
   refusé (`UNAUTHENTICATED`), déconnexion et reconnexion.
+- **administration (F08/M06) validée le 10/12/2026** sur téléphone contre le
+  serveur réel + PostgreSQL temporaire : connexion admin, ouverture de
+  l'écran Administration, liste de 3 réservations avec pagination
+  (`nextCursor`), désactivation d'un départ après confirmation (bouton
+  « Départ désactivé » et rafraîchissement de la liste), puis connexion
+  voyageur et refus serveur `FORBIDDEN` affiché « Accès réservé aux
+  administrateurs. ». Côté PC, le contrat admin a été vérifié
+  (`admin-test.py`) : liste, désactivation (`offer.active=false`), refus
+  voyageur sur les deux actions, UUID malformé `NOT_FOUND`.
 
 | Scénario | Résultat attendu |
 |---|---|
@@ -223,6 +262,8 @@ Vérifié le **05/12/2026** sur téléphone Android (TECNO BF6) :
 | Connexion sans serveur | Message « Serveur injoignable » après le délai, formulaire réutilisable. |
 | Inscription serveur | Compte créé, connexion automatique, nom affiché sur l'accueil. |
 | Déconnexion | Confirmation, retour « Mode invité », jeton révoqué côté serveur. |
+| Administration (admin) | Liste des réservations, désactivation confirmée, statut mis à jour. |
+| Administration (voyageur) | « Accès réservé aux administrateurs. », aucune donnée admin. |
 | GPS refusé | Saisie manuelle toujours possible. |
 | Agences proches | Liste triée par distance avec mention fictive. |
 
@@ -247,6 +288,8 @@ Les captures de l'interface finale seront rangées dans `mobile/docs/captures/`
 | Agences proches | `11-agences-proches.png` |
 | Mode sombre | `12-mode-sombre.png` |
 | Compte connecté (serveur réel) | `13-compte-connecte.png` |
+| Administration (admin) | `14-admin.png` |
+| Administration (refus voyageur) | `15-admin-refus.png` |
 
 Les images seront ajoutées au dépôt après la dernière passe de captures sur
 téléphone.
@@ -275,7 +318,9 @@ Références : `server/README.md` et `docs/03-protocole-udp.md`.
 
 1. Authentification F01/F02 (`REGISTER`, `LOGIN`, `LOGOUT`) — voir
    « Authentification (F01/F02) ».
-2. Session et jeton joints aux requêtes ; réservations isolées par compte.
+2. Administration F08 (`ADMIN_LIST_BOOKINGS`, `ADMIN_DISABLE_OFFER`) — voir
+   « Administration (F08 / M06) ».
+3. Session et jeton joints aux requêtes ; réservations isolées par compte.
 
 **Reste à activer côté mobile :**
 
@@ -299,12 +344,12 @@ Références : `server/README.md` et `docs/03-protocole-udp.md`.
 | F05 Réservation | Fait (démo idempotente, isolée par compte). |
 | F06 Mes réservations | Fait (historique isolé par compte). |
 | F07 Annulation | Fait en démo (statut, idempotence) ; restitution réelle côté serveur à brancher. |
-| F08 Administration | À faire (aucun écran admin). |
-| F09 Réseau | PING, authentification et session branchés ; recherche/réservation métier à activer. |
+| F08 Administration | Fait contre le serveur réel (`ADMIN_LIST_BOOKINGS`, `ADMIN_DISABLE_OFFER`), testé sur téléphone ; rôle vérifié côté serveur. |
+| F09 Réseau | PING, authentification, session et administration branchés ; recherche/réservation métier à activer. |
 | F10 Reprise | Fait (« Vérifier le statut »). |
 
-Ordre de travail prévu : administration (F08) → recherche et réservation
-réelles (F09). Le périmètre reste **bus uniquement**.
+Ordre de travail prévu : recherche et réservation réelles (F09), puis
+restitution serveur de l'annulation (F07). Le périmètre reste **bus uniquement**.
 
 ## Git
 
@@ -315,4 +360,5 @@ réelles (F09). Le périmètre reste **bus uniquement**.
 - `gh` n'est pas installé localement : ouvrir les PR depuis l'interface GitHub,
   base `dev`, compare `feature/android-mvp`.
 - PR A : bootstrap Android. PR B : recherche, réservation et annulation. PR C :
-  authentification serveur (F01/F02) et isolation par compte.
+  authentification serveur (F01/F02), isolation par compte et administration
+  (F08/M06).

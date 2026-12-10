@@ -2,6 +2,7 @@ package cm.allgo;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -30,6 +31,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView textAccountName;
     private TextView textAccountHint;
     private MaterialButton btnAccountAction;
+    private MaterialButton btnOpenAdmin;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -48,6 +50,7 @@ public class MainActivity extends AppCompatActivity {
         textAccountName = findViewById(R.id.textAccountName);
         textAccountHint = findViewById(R.id.textAccountHint);
         btnAccountAction = findViewById(R.id.btnAccountAction);
+        btnOpenAdmin = findViewById(R.id.btnOpenAdmin);
 
         EditText inputHost = findViewById(R.id.inputServerHost);
         TextView status = findViewById(R.id.textConnectionStatus);
@@ -65,6 +68,8 @@ public class MainActivity extends AppCompatActivity {
                 startActivity(new Intent(MainActivity.this, NearbyAgenciesActivity.class)));
 
         btnAccountAction.setOnClickListener(v -> onAccountAction());
+        btnOpenAdmin.setOnClickListener(v ->
+                startActivity(new Intent(MainActivity.this, AdminActivity.class)));
 
         findViewById(R.id.btnPing).setOnClickListener(v -> {
             String host = inputHost.getText().toString().trim();
@@ -105,10 +110,12 @@ public class MainActivity extends AppCompatActivity {
             textAccountName.setText(name);
             textAccountHint.setText(email == null ? "" : email);
             btnAccountAction.setText(R.string.btn_logout);
+            btnOpenAdmin.setVisibility(View.VISIBLE);
         } else {
             textAccountName.setText(R.string.account_guest);
             textAccountHint.setText(R.string.account_guest_hint);
             btnAccountAction.setText(R.string.btn_login_open);
+            btnOpenAdmin.setVisibility(View.GONE);
         }
     }
 

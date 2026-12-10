@@ -95,6 +95,32 @@ public final class ApiClient {
         send("CANCEL_BOOKING", payload, callback);
     }
 
+    /** Liste paginée des réservations (F08/M06) ; le serveur vérifie le rôle admin. */
+    public void adminListBookings(String cursor, int limit, Callback callback) {
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("cursor",
+                    cursor == null || cursor.isEmpty() ? JSONObject.NULL : cursor);
+            payload.put("limit", limit);
+        } catch (JSONException e) {
+            deliver(callback, ApiResult.invalidResponse("payload d'administration"));
+            return;
+        }
+        send("ADMIN_LIST_BOOKINGS", payload, callback);
+    }
+
+    /** Désactivation d'un départ (F08/M06) ; le serveur vérifie le rôle admin. */
+    public void adminDisableOffer(String offerId, Callback callback) {
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("offerId", offerId == null ? "" : offerId);
+        } catch (JSONException e) {
+            deliver(callback, ApiResult.invalidResponse("payload de désactivation"));
+            return;
+        }
+        send("ADMIN_DISABLE_OFFER", payload, callback);
+    }
+
     public void searchOffers(String from, String to, String date, String cursor,
                              int limit, Callback callback) {
         JSONObject payload = new JSONObject();
