@@ -1,0 +1,64 @@
+name: Backend and Database CI (M2)
+on:
+  push:
+    paths:
+      - 'database/**'
+      - 'server/**'
+      - 'common/**'
+      - 'protocol/**'
+      - 'dtls/**'
+      - '.github/workflows/backend-ci.yml'
+  pull_request:
+    paths:
+      - 'database/**'
+      - 'server/**'
+      - 'common/**'
+      - 'protocol/**'
+      - 'dtls/**'
+      - '.github/workflows/backend-ci.yml'
+permissions:
+  contents: read
+
+jobs:
+  backend-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: allgocm
+          POSTGRES_USER: allgocm_app
+          POSTGRES_PASSWORD: ci_local_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+      DB_NAME: allgocm
+      DB_USER: allgocm_app
+      DB_PASSWORD: ci_local_test_password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install postgresql-client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Verify database migrations and idempotent seed
+        run: bash database/verify.sh
+      - name: Verify DTLS and protocol dependencies
+        run: python protocol/scripts/test.py
+      - name: Compile and run backend integration tests against PostgreSQL
+        run: python server/scripts/test.py
+      - name: Run credential and Git-ignore guard
+        run: python scripts/security_guard.py

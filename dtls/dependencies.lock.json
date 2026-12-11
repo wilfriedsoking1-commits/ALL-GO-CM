@@ -1,0 +1,25 @@
+{
+  "repository": "https://repo.maven.apache.org/maven2/org/bouncycastle",
+  "dependencies": [
+    {
+      "artifact": "bcprov-jdk18on",
+      "version": "1.86",
+      "sha256": "2af190b300cbb0b35e248ccf5f4a06b6072030aeb3da7a98ec73abe5b4cb371f"
+    },
+    {
+      "artifact": "bcutil-jdk18on",
+      "version": "1.86",
+      "sha256": "1c268e15f785aafb1e4670d8d6e5f856f69475e96c162dadcd1ff9b350e9139f"
+    },
+    {
+      "artifact": "bctls-jdk18on",
+      "version": "1.86.2",
+      "sha256": "8ce8d5fb1b5d323a73df1fdba920b2f97c12d047986028fe65bf64d3997e50f2"
+    },
+    {
+      "artifact": "bcpkix-jdk18on",
+      "version": "1.86",
+      "sha256": "8d8b41a4b149bdae8d331f059a578870954d1e3ff29f8269a9eb3ee19a7e4ef7"
+    }
+  ]
+}
