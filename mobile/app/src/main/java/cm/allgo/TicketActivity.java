@@ -3,8 +3,11 @@ package cm.allgo;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 import androidx.core.graphics.Insets;
@@ -16,15 +19,22 @@ import java.io.File;
 
 import cm.allgo.booking.BookingHistoryStore;
 import cm.allgo.booking.BookingRecord;
+import cm.allgo.booking.BookingResult;
+import cm.allgo.booking.BookingService;
+import cm.allgo.booking.DemoBookingService;
 import cm.allgo.booking.ReceiptPdfGenerator;
 
-/** Billet et reçu PDF partageable via FileProvider. */
+/** Billet et reçu PDF partageable via FileProvider. Annulation possible avant départ (F07). */
 public class TicketActivity extends AppCompatActivity {
 
     public static final String EXTRA_BOOKING_ID = "booking_id";
 
     private BookingRecord record;
+    private BookingService bookingService;
+    private BookingHistoryStore history;
     private TextView textTicketStatus;
+    private TextView textTicketBadge;
+    private View btnCancelTicket;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -38,13 +48,18 @@ public class TicketActivity extends AppCompatActivity {
         });
 
         String bookingId = getIntent().getStringExtra(EXTRA_BOOKING_ID);
-        record = new BookingHistoryStore(this).find(bookingId);
+        history = new BookingHistoryStore(this);
+        bookingService = new DemoBookingService(this);
+        record = history.find(bookingId);
         if (record == null) {
             finish();
             return;
         }
 
         textTicketStatus = findViewById(R.id.textTicketStatus);
+        textTicketBadge = findViewById(R.id.textTicketBadge);
+        btnCancelTicket = findViewById(R.id.btnCancelTicket);
+
         ((TextView) findViewById(R.id.textTicketRef)).setText(
                 getString(R.string.confirmation_ref, record.getBookingId()));
         ((TextView) findViewById(R.id.textTicketRequest)).setText(
@@ -62,6 +77,54 @@ public class TicketActivity extends AppCompatActivity {
                 getString(R.string.detail_seats, record.getSeats()));
 
         findViewById(R.id.btnShareReceipt).setOnClickListener(v -> shareReceipt());
+        btnCancelTicket.setOnClickListener(v -> confirmCancel());
+
+        refreshStatus();
+    }
+
+    private void refreshStatus() {
+        if (record.isCancelled()) {
+            textTicketBadge.setText(R.string.status_cancelled);
+            textTicketBadge.setBackgroundResource(R.drawable.bg_badge_danger);
+            textTicketBadge.setTextColor(getColor(R.color.color_danger));
+            btnCancelTicket.setVisibility(View.GONE);
+        } else {
+            textTicketBadge.setText(R.string.status_confirmed);
+            textTicketBadge.setBackgroundResource(R.drawable.bg_badge_success);
+            textTicketBadge.setTextColor(getColor(R.color.color_success));
+            btnCancelTicket.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void confirmCancel() {
+        if (record.isCancelled()) {
+            Toast.makeText(this, R.string.booking_already_cancelled, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.cancel_confirm_title)
+                .setMessage(R.string.cancel_confirm_message)
+                .setPositiveButton(R.string.cancel_yes, (dialog, which) -> cancel())
+                .setNegativeButton(R.string.cancel_no, null)
+                .show();
+    }
+
+    private void cancel() {
+        bookingService.cancelBooking(record.getBookingId(), result -> {
+            if (result.getStatus() == BookingResult.Status.UNKNOWN) {
+                textTicketStatus.setText(getString(R.string.cancel_error,
+                        result.getMessage() == null ? "" : result.getMessage()));
+                return;
+            }
+            record = history.find(record.getBookingId());
+            if (record == null) {
+                finish();
+                return;
+            }
+            textTicketStatus.setText("");
+            refreshStatus();
+            Toast.makeText(this, R.string.booking_cancelled, Toast.LENGTH_SHORT).show();
+        });
     }
 
     private void shareReceipt() {

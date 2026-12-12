@@ -29,6 +29,10 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:name=".AuthActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".ResultsActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
@@ -50,6 +54,10 @@
             android:exported="false" />
         <activity
             android:name=".NearbyAgenciesActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".AdminActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 

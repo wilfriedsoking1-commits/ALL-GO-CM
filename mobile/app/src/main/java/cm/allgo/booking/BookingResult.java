@@ -4,7 +4,7 @@ package cm.allgo.booking;
 public final class BookingResult {
 
     public enum Status {
-        CONFIRMED, UNKNOWN
+        CONFIRMED, CANCELLED, UNKNOWN
     }
 
     private final Status status;
@@ -19,6 +19,10 @@ public final class BookingResult {
 
     public static BookingResult confirmed(String bookingId) {
         return new BookingResult(Status.CONFIRMED, bookingId, null);
+    }
+
+    public static BookingResult cancelled(String bookingId) {
+        return new BookingResult(Status.CANCELLED, bookingId, null);
     }
 
     public static BookingResult unknown(String message) {

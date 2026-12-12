@@ -38,14 +38,87 @@ public final class ApiClient {
 
     private volatile String host;
     private volatile int port = DEFAULT_PORT;
+    private volatile String sessionToken;
 
     public void configure(String host, int port) {
         this.host = host;
         this.port = port;
     }
 
+    /** Jeton renvoyé par LOGIN ; null en mode démonstration. */
+    public void setSessionToken(String token) {
+        this.sessionToken = token;
+    }
+
+    public void register(String email, String displayName, String password, Callback callback) {
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("email", email == null ? "" : email);
+            payload.put("displayName", displayName == null ? "" : displayName);
+            payload.put("password", password == null ? "" : password);
+        } catch (JSONException e) {
+            deliver(callback, ApiResult.invalidResponse("payload d'inscription"));
+            return;
+        }
+        send("REGISTER", payload, callback);
+    }
+
+    public void login(String email, String password, Callback callback) {
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("email", email == null ? "" : email);
+            payload.put("password", password == null ? "" : password);
+        } catch (JSONException e) {
+            deliver(callback, ApiResult.invalidResponse("payload de connexion"));
+            return;
+        }
+        send("LOGIN", payload, callback);
+    }
+
+    public void logout(Callback callback) {
+        send("LOGOUT", new JSONObject(), callback);
+    }
+
     public void ping(Callback callback) {
         send("PING", new JSONObject(), callback);
+    }
+
+    /** Annulation idempotente (F07) : le serveur renvoie l'état annulé sans double restitution. */
+    public void cancelBooking(String bookingId, Callback callback) {
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("bookingId", bookingId);
+        } catch (JSONException e) {
+            deliver(callback, ApiResult.invalidResponse("payload d'annulation"));
+            return;
+        }
+        send("CANCEL_BOOKING", payload, callback);
+    }
+
+    /** Liste paginée des réservations (F08/M06) ; le serveur vérifie le rôle admin. */
+    public void adminListBookings(String cursor, int limit, Callback callback) {
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("cursor",
+                    cursor == null || cursor.isEmpty() ? JSONObject.NULL : cursor);
+            payload.put("limit", limit);
+        } catch (JSONException e) {
+            deliver(callback, ApiResult.invalidResponse("payload d'administration"));
+            return;
+        }
+        send("ADMIN_LIST_BOOKINGS", payload, callback);
+    }
+
+    /** Désactivation d'un départ (F08/M06) ; le serveur vérifie le rôle admin. */
+    public void adminDisableOffer(String offerId, Callback callback) {
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("offerId", offerId == null ? "" : offerId);
+        } catch (JSONException e) {
+            deliver(callback, ApiResult.invalidResponse("payload de désactivation"));
+            return;
+        }
+        send("ADMIN_DISABLE_OFFER", payload, callback);
     }
 
     public void searchOffers(String from, String to, String date, String cursor,
@@ -111,7 +184,8 @@ public final class ApiClient {
             envelope.put("v", 1);
             envelope.put("requestId", requestId);
             envelope.put("action", action);
-            envelope.put("sessionToken", JSONObject.NULL);
+            envelope.put("sessionToken",
+                    sessionToken == null ? JSONObject.NULL : sessionToken);
             envelope.put("payload", payload);
         } catch (JSONException e) {
             return ApiResult.invalidResponse("enveloppe JSON");

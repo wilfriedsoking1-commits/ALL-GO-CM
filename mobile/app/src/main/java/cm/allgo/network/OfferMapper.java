@@ -82,7 +82,7 @@ public final class OfferMapper {
     }
 
     /** departureAt est fourni en UTC ISO 8601 ; affichage en Africa/Douala (+1). */
-    static String[] toDouala(String departureAt) {
+    public static String[] toDouala(String departureAt) {
         if (departureAt == null || departureAt.length() < 16) {
             return new String[]{"", ""};
         }

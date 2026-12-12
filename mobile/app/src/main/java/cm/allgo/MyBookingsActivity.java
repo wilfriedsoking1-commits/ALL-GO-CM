@@ -1,5 +1,6 @@
 package cm.allgo;
 
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -8,9 +9,11 @@ import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.ListView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -22,11 +25,18 @@ import java.util.List;
 
 import cm.allgo.booking.BookingHistoryStore;
 import cm.allgo.booking.BookingRecord;
+import cm.allgo.booking.BookingResult;
+import cm.allgo.booking.BookingService;
+import cm.allgo.booking.DemoBookingService;
 
-/** Écran Mes réservations : liste locale des réservations confirmées. */
+/** Écran Mes réservations : liste locale, ouverture du billet et annulation (F07). */
 public class MyBookingsActivity extends AppCompatActivity {
 
     private final List<BookingRecord> records = new ArrayList<>();
+
+    private BookingService bookingService;
+    private BookingAdapter adapter;
+    private View empty;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -39,12 +49,12 @@ public class MyBookingsActivity extends AppCompatActivity {
             return insets;
         });
 
-        TextView empty = findViewById(R.id.textEmptyBookings);
-        records.addAll(new BookingHistoryStore(this).list());
-        empty.setVisibility(records.isEmpty() ? View.VISIBLE : View.GONE);
+        bookingService = new DemoBookingService(this);
+        empty = findViewById(R.id.textEmptyBookings);
 
         ListView list = findViewById(R.id.listBookings);
-        list.setAdapter(new BookingAdapter(this, records));
+        adapter = new BookingAdapter(this, records, this::confirmCancel);
+        list.setAdapter(adapter);
         list.setOnItemClickListener((parent, view, position, id) -> {
             Intent intent = new Intent(MyBookingsActivity.this, TicketActivity.class);
             intent.putExtra(TicketActivity.EXTRA_BOOKING_ID, records.get(position).getBookingId());
@@ -52,11 +62,65 @@ public class MyBookingsActivity extends AppCompatActivity {
         });
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        reload();
+    }
+
+    /** Recharge l'historique local (après annulation ou retour du billet). */
+    private void reload() {
+        records.clear();
+        records.addAll(new BookingHistoryStore(this).list());
+        if (adapter != null) {
+            adapter.notifyDataSetChanged();
+        }
+        if (empty != null) {
+            empty.setVisibility(records.isEmpty() ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void confirmCancel(BookingRecord record) {
+        if (record.isCancelled()) {
+            Toast.makeText(this, R.string.booking_already_cancelled, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.cancel_confirm_title)
+                .setMessage(R.string.cancel_confirm_message)
+                .setPositiveButton(R.string.cancel_yes, (dialog, which) -> cancel(record))
+                .setNegativeButton(R.string.cancel_no, null)
+                .show();
+    }
+
+    private void cancel(BookingRecord record) {
+        Toast.makeText(this, R.string.cancelling, Toast.LENGTH_SHORT).show();
+        bookingService.cancelBooking(record.getBookingId(), result -> {
+            if (result.getStatus() == BookingResult.Status.UNKNOWN) {
+                Toast.makeText(this,
+                        getString(R.string.cancel_error,
+                                result.getMessage() == null ? "" : result.getMessage()),
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
+            Toast.makeText(this, R.string.booking_cancelled, Toast.LENGTH_SHORT).show();
+            reload();
+        });
+    }
+
     private static class BookingAdapter extends ArrayAdapter<BookingRecord> {
 
-        BookingAdapter(@NonNull android.content.Context context,
-                       @NonNull List<BookingRecord> records) {
+        interface OnCancelListener {
+            void onCancel(BookingRecord record);
+        }
+
+        private final OnCancelListener cancelListener;
+
+        BookingAdapter(@NonNull Context context,
+                       @NonNull List<BookingRecord> records,
+                       @NonNull OnCancelListener cancelListener) {
             super(context, R.layout.item_booking, R.id.textBookingRefItem, records);
+            this.cancelListener = cancelListener;
         }
 
         @NonNull
@@ -68,6 +132,7 @@ public class MyBookingsActivity extends AppCompatActivity {
                     : LayoutInflater.from(getContext())
                             .inflate(R.layout.item_booking, parent, false);
             BookingRecord record = getItem(position);
+
             ((TextView) view.findViewById(R.id.textBookingRefItem))
                     .setText(record.getBookingId());
             ((TextView) view.findViewById(R.id.textBookingRouteItem))
@@ -79,6 +144,21 @@ public class MyBookingsActivity extends AppCompatActivity {
                             + getContext().getString(R.string.detail_time, record.getTime()));
             ((TextView) view.findViewById(R.id.textBookingPriceItem))
                     .setText(getContext().getString(R.string.detail_price, record.getPriceXaf()));
+
+            TextView status = view.findViewById(R.id.textBookingStatusItem);
+            View cancel = view.findViewById(R.id.btnCancelBookingItem);
+            if (record.isCancelled()) {
+                status.setText(R.string.status_cancelled);
+                status.setBackgroundResource(R.drawable.bg_badge_danger);
+                status.setTextColor(getContext().getColor(R.color.color_danger));
+                cancel.setVisibility(View.GONE);
+            } else {
+                status.setText(R.string.status_confirmed);
+                status.setBackgroundResource(R.drawable.bg_badge_success);
+                status.setTextColor(getContext().getColor(R.color.color_success));
+                cancel.setVisibility(View.VISIBLE);
+                cancel.setOnClickListener(v -> cancelListener.onCancel(record));
+            }
             return view;
         }
     }

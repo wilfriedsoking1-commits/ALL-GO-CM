@@ -31,6 +31,21 @@
             android:textAppearance="@style/TextAppearance.ALLGO.ScreenTitle" />
 
         <TextView
+            android:id="@+id/textTicketBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_badge_success"
+            android:paddingStart="12dp"
+            android:paddingTop="5dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="5dp"
+            android:text="@string/status_confirmed"
+            android:textColor="@color/color_success"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
@@ -172,6 +187,14 @@
             android:gravity="center"
             android:text="@string/ticket_share_helper"
             android:textAppearance="@style/TextAppearance.ALLGO.Caption" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnCancelTicket"
+            style="@style/Widget.ALLGO.Button.Danger"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/btn_cancel_booking" />
 
         <TextView
             android:id="@+id/textTicketStatus"
