@@ -13,6 +13,12 @@ import java.net.InetAddress;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -83,6 +89,36 @@ public final class ApiClient {
         send("PING", new JSONObject(), callback);
     }
 
+    /**
+     * Création idempotente (F05) : requestId doit rester identique pour toutes les
+     * reprises de la même demande.
+     */
+    public void createBooking(String requestId, String departureId, String tarifId,
+                              Callback callback) {
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("departureId", departureId == null ? "" : departureId);
+            payload.put("tarifId", tarifId == null ? "" : tarifId);
+        } catch (JSONException e) {
+            deliver(callback, ApiResult.invalidResponse("payload de réservation"));
+            return;
+        }
+        send("CREATE_BOOKING", payload, requestId, callback);
+    }
+
+    /** Statut d'une demande, même après perte de réponse (F10). */
+    public void getRequestStatus(String originalRequestId, Callback callback) {
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("originalRequestId",
+                    originalRequestId == null ? "" : originalRequestId);
+        } catch (JSONException e) {
+            deliver(callback, ApiResult.invalidResponse("payload de statut"));
+            return;
+        }
+        send("GET_REQUEST_STATUS", payload, callback);
+    }
+
     /** Annulation idempotente (F07) : le serveur renvoie l'état annulé sans double restitution. */
     public void cancelBooking(String bookingId, Callback callback) {
         JSONObject payload = new JSONObject();
@@ -121,22 +157,81 @@ public final class ApiClient {
         send("ADMIN_DISABLE_OFFER", payload, callback);
     }
 
+    /**
+     * Recherche des départs réels. On utilise SEARCH_TRAJETS car cette action
+     * renvoie le couple departureId + tarifId nécessaire à la réservation,
+     * contrairement à SEARCH_OFFERS (identifiant de départ seul).
+     * Le serveur exige une date : on retombe sur la date du jour si besoin.
+     */
     public void searchOffers(String from, String to, String date, String cursor,
                              int limit, Callback callback) {
         JSONObject payload = new JSONObject();
         try {
-            payload.put("mode", "BUS");
-            payload.put("origin", from == null ? "" : from);
-            payload.put("destination", to == null ? "" : to);
+            payload.put("originCity", canonicalCity(from));
+            payload.put("destCity", canonicalCity(to));
             String isoDate = toIsoDate(date);
-            payload.put("date", isoDate == null ? JSONObject.NULL : isoDate);
+            if (isoDate == null) {
+                isoDate = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+            }
+            payload.put("date", isoDate);
             payload.put("cursor", cursor == null ? JSONObject.NULL : cursor);
             payload.put("limit", limit);
         } catch (JSONException e) {
             deliver(callback, ApiResult.invalidResponse("payload de recherche"));
             return;
         }
-        send("SEARCH_OFFERS", payload, callback);
+        send("SEARCH_TRAJETS", payload, callback);
+    }
+
+    /**
+     * Le serveur compare les villes sans tenir compte de la casse mais avec les
+     * accents. On rétablit donc les accents des villes camerounaises courantes
+     * pour que « Yaounde » trouve bien « Yaoundé ».
+     */
+    static String canonicalCity(String city) {
+        if (city == null) return "";
+        String trimmed = city.trim();
+        if (trimmed.isEmpty()) return "";
+        String key = Normalizer.normalize(trimmed, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase(Locale.ROOT)
+                .replace('’', '\'')
+                .replaceAll("\\s+", " ");
+        String canonical = CITY_NAMES.get(key);
+        return canonical != null ? canonical : trimmed;
+    }
+
+    private static final Map<String, String> CITY_NAMES = new HashMap<>();
+    static {
+        CITY_NAMES.put("douala", "Douala");
+        CITY_NAMES.put("yaounde", "Yaoundé");
+        CITY_NAMES.put("bafoussam", "Bafoussam");
+        CITY_NAMES.put("bamenda", "Bamenda");
+        CITY_NAMES.put("garoua", "Garoua");
+        CITY_NAMES.put("ngaoundere", "Ngaoundéré");
+        CITY_NAMES.put("maroua", "Maroua");
+        CITY_NAMES.put("bertoua", "Bertoua");
+        CITY_NAMES.put("ebolowa", "Ebolowa");
+        CITY_NAMES.put("kribi", "Kribi");
+        CITY_NAMES.put("limbe", "Limbé");
+        CITY_NAMES.put("buea", "Buea");
+        CITY_NAMES.put("kumba", "Kumba");
+        CITY_NAMES.put("edea", "Edéa");
+        CITY_NAMES.put("loum", "Loum");
+        CITY_NAMES.put("mbouda", "Mbouda");
+        CITY_NAMES.put("dschang", "Dschang");
+        CITY_NAMES.put("foumban", "Foumban");
+        CITY_NAMES.put("bafang", "Bafang");
+        CITY_NAMES.put("mbalmayo", "Mbalmayo");
+        CITY_NAMES.put("sangmelima", "Sangmélima");
+        CITY_NAMES.put("abong-mbang", "Abong-Mbang");
+        CITY_NAMES.put("meiganga", "Meiganga");
+        CITY_NAMES.put("tibati", "Tibati");
+        CITY_NAMES.put("yagoua", "Yagoua");
+        CITY_NAMES.put("guider", "Guider");
+        CITY_NAMES.put("kaele", "Kaélé");
+        CITY_NAMES.put("kousseri", "Kousséri");
+        CITY_NAMES.put("bafia", "Bafia");
     }
 
     /** dd/MM/yyyy -> yyyy-MM-dd ; vide ou "Non précisée" -> null. */
@@ -159,13 +254,17 @@ public final class ApiClient {
     }
 
     private void send(String action, JSONObject payload, Callback callback) {
+        send(action, payload, null, callback);
+    }
+
+    private void send(String action, JSONObject payload, String forcedRequestId, Callback callback) {
         final String targetHost = host;
         final int targetPort = port;
 
         executor.execute(() -> {
             ApiResult result;
             try {
-                result = call(targetHost, targetPort, action, payload);
+                result = call(targetHost, targetPort, action, payload, forcedRequestId);
             } catch (Exception e) {
                 result = ApiResult.invalidResponse(e.getClass().getSimpleName());
             }
@@ -174,11 +273,18 @@ public final class ApiClient {
     }
 
     private ApiResult call(String targetHost, int targetPort, String action, JSONObject payload) {
+        return call(targetHost, targetPort, action, payload, null);
+    }
+
+    private ApiResult call(String targetHost, int targetPort, String action,
+                           JSONObject payload, String forcedRequestId) {
         if (targetHost == null || targetHost.trim().isEmpty()) {
             return ApiResult.error("BAD_HOST", "Adresse du serveur non renseignée");
         }
 
-        String requestId = UUID.randomUUID().toString();
+        String requestId = forcedRequestId == null || forcedRequestId.isEmpty()
+                ? UUID.randomUUID().toString()
+                : forcedRequestId;
         JSONObject envelope = new JSONObject();
         try {
             envelope.put("v", 1);

@@ -59,7 +59,9 @@ public final class OfferMapper {
                 JSONObject item = items.getJSONObject(i);
                 String[] localTime = toDouala(item.optString("departureAt", ""));
                 offers.add(new Offer(
-                        text(item, "operator"),
+                        departureId(item),
+                        text(item, "tarifId"),
+                        agencyName(item),
                         text(item, "origin"),
                         text(item, "destination"),
                         localTime[0],
@@ -74,6 +76,18 @@ public final class OfferMapper {
                 ? null
                 : String.valueOf(cursor);
         return new OffersPage(offers, nextCursor);
+    }
+
+    /** SEARCH_TRAJETS fournit agencyName ; SEARCH_OFFERS fournit operator. */
+    private static String agencyName(JSONObject item) {
+        String name = text(item, "agencyName");
+        return name.isEmpty() ? text(item, "operator") : name;
+    }
+
+    /** Le serveur nomme l'identifiant « departureId » ; « id » reste accepté. */
+    private static String departureId(JSONObject item) {
+        String value = text(item, "departureId");
+        return value.isEmpty() ? text(item, "id") : value;
     }
 
     private static String text(JSONObject item, String key) {

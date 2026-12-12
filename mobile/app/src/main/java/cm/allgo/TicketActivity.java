@@ -8,7 +8,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -17,23 +16,27 @@ import androidx.core.view.WindowInsetsCompat;
 
 import java.io.File;
 
+import cm.allgo.booking.ApiBookingService;
 import cm.allgo.booking.BookingHistoryStore;
 import cm.allgo.booking.BookingRecord;
 import cm.allgo.booking.BookingResult;
 import cm.allgo.booking.BookingService;
 import cm.allgo.booking.DemoBookingService;
 import cm.allgo.booking.ReceiptPdfGenerator;
+import cm.allgo.ui.BaseActivity;
 
 /** Billet et reçu PDF partageable via FileProvider. Annulation possible avant départ (F07). */
-public class TicketActivity extends AppCompatActivity {
+public class TicketActivity extends BaseActivity {
 
     public static final String EXTRA_BOOKING_ID = "booking_id";
 
     private BookingRecord record;
-    private BookingService bookingService;
+    private DemoBookingService demoService;
+    private ApiBookingService apiService;
     private BookingHistoryStore history;
     private TextView textTicketStatus;
     private TextView textTicketBadge;
+    private TextView textTicketNotice;
     private View btnCancelTicket;
 
     @Override
@@ -49,7 +52,8 @@ public class TicketActivity extends AppCompatActivity {
 
         String bookingId = getIntent().getStringExtra(EXTRA_BOOKING_ID);
         history = new BookingHistoryStore(this);
-        bookingService = new DemoBookingService(this);
+        demoService = new DemoBookingService(this);
+        apiService = new ApiBookingService(this);
         record = history.find(bookingId);
         if (record == null) {
             finish();
@@ -58,10 +62,14 @@ public class TicketActivity extends AppCompatActivity {
 
         textTicketStatus = findViewById(R.id.textTicketStatus);
         textTicketBadge = findViewById(R.id.textTicketBadge);
+        textTicketNotice = findViewById(R.id.textTicketNotice);
         btnCancelTicket = findViewById(R.id.btnCancelTicket);
+        textTicketNotice.setText(record.isRemote()
+                ? R.string.ticket_notice_server
+                : R.string.booking_notice);
 
         ((TextView) findViewById(R.id.textTicketRef)).setText(
-                getString(R.string.confirmation_ref, record.getBookingId()));
+                getString(R.string.confirmation_ref, record.getDisplayReference()));
         ((TextView) findViewById(R.id.textTicketRequest)).setText(
                 getString(R.string.confirmation_request_id, record.getRequestId()));
         ((TextView) findViewById(R.id.textTicketAgency)).setText(record.getAgency());
@@ -110,8 +118,9 @@ public class TicketActivity extends AppCompatActivity {
     }
 
     private void cancel() {
-        bookingService.cancelBooking(record.getBookingId(), result -> {
-            if (result.getStatus() == BookingResult.Status.UNKNOWN) {
+        BookingService service = record.isRemote() ? apiService : demoService;
+        service.cancelBooking(record.getBookingId(), result -> {
+            if (result.getStatus() != BookingResult.Status.CANCELLED) {
                 textTicketStatus.setText(getString(R.string.cancel_error,
                         result.getMessage() == null ? "" : result.getMessage()));
                 return;
@@ -140,5 +149,11 @@ public class TicketActivity extends AppCompatActivity {
         } catch (Exception e) {
             textTicketStatus.setText(getString(R.string.receipt_error, e.getMessage()));
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (apiService != null) apiService.shutdown();
+        super.onDestroy();
     }
 }

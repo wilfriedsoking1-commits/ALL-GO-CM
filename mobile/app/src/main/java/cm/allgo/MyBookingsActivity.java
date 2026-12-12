@@ -14,7 +14,6 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -23,18 +22,21 @@ import androidx.core.view.WindowInsetsCompat;
 import java.util.ArrayList;
 import java.util.List;
 
+import cm.allgo.booking.ApiBookingService;
 import cm.allgo.booking.BookingHistoryStore;
 import cm.allgo.booking.BookingRecord;
 import cm.allgo.booking.BookingResult;
 import cm.allgo.booking.BookingService;
 import cm.allgo.booking.DemoBookingService;
+import cm.allgo.ui.BaseActivity;
 
 /** Écran Mes réservations : liste locale, ouverture du billet et annulation (F07). */
-public class MyBookingsActivity extends AppCompatActivity {
+public class MyBookingsActivity extends BaseActivity {
 
     private final List<BookingRecord> records = new ArrayList<>();
 
-    private BookingService bookingService;
+    private DemoBookingService demoService;
+    private ApiBookingService apiService;
     private BookingAdapter adapter;
     private View empty;
 
@@ -49,7 +51,8 @@ public class MyBookingsActivity extends AppCompatActivity {
             return insets;
         });
 
-        bookingService = new DemoBookingService(this);
+        demoService = new DemoBookingService(this);
+        apiService = new ApiBookingService(this);
         empty = findViewById(R.id.textEmptyBookings);
 
         ListView list = findViewById(R.id.listBookings);
@@ -78,6 +81,19 @@ public class MyBookingsActivity extends AppCompatActivity {
         if (empty != null) {
             empty.setVisibility(records.isEmpty() ? View.VISIBLE : View.GONE);
         }
+        TextView notice = findViewById(R.id.textBookingsNotice);
+        if (notice != null) {
+            boolean anyRemote = false;
+            for (BookingRecord record : records) {
+                if (record.isRemote()) {
+                    anyRemote = true;
+                    break;
+                }
+            }
+            notice.setText(anyRemote
+                    ? R.string.my_bookings_notice
+                    : R.string.booking_notice);
+        }
     }
 
     private void confirmCancel(BookingRecord record) {
@@ -95,8 +111,9 @@ public class MyBookingsActivity extends AppCompatActivity {
 
     private void cancel(BookingRecord record) {
         Toast.makeText(this, R.string.cancelling, Toast.LENGTH_SHORT).show();
-        bookingService.cancelBooking(record.getBookingId(), result -> {
-            if (result.getStatus() == BookingResult.Status.UNKNOWN) {
+        BookingService service = record.isRemote() ? apiService : demoService;
+        service.cancelBooking(record.getBookingId(), result -> {
+            if (result.getStatus() != BookingResult.Status.CANCELLED) {
                 Toast.makeText(this,
                         getString(R.string.cancel_error,
                                 result.getMessage() == null ? "" : result.getMessage()),
@@ -134,7 +151,7 @@ public class MyBookingsActivity extends AppCompatActivity {
             BookingRecord record = getItem(position);
 
             ((TextView) view.findViewById(R.id.textBookingRefItem))
-                    .setText(record.getBookingId());
+                    .setText(record.getDisplayReference());
             ((TextView) view.findViewById(R.id.textBookingRouteItem))
                     .setText(getContext().getString(
                             R.string.detail_route, record.getFrom(), record.getTo()));
@@ -161,5 +178,11 @@ public class MyBookingsActivity extends AppCompatActivity {
             }
             return view;
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (apiService != null) apiService.shutdown();
+        super.onDestroy();
     }
 }

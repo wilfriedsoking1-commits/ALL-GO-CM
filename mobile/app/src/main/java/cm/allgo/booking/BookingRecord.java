@@ -3,7 +3,7 @@ package cm.allgo.booking;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Réservation confirmée conservée localement (fictive tant que M2 n'est pas prêt). */
+/** Réservation confirmée conservée localement : démo fictive ou serveur réel. */
 public final class BookingRecord {
 
     public static final String STATUS_CONFIRMED = "CONFIRMED";
@@ -20,17 +20,27 @@ public final class BookingRecord {
     private final int seats;
     private final String status;
     private final String cancelledAt;
+    private final String reference;
+    private final boolean remote;
 
     public BookingRecord(String bookingId, String requestId, String agency,
                          String from, String to, String date, String time,
                          int priceXaf, int seats) {
         this(bookingId, requestId, agency, from, to, date, time,
-                priceXaf, seats, STATUS_CONFIRMED, null);
+                priceXaf, seats, STATUS_CONFIRMED, null, null, false);
     }
 
     public BookingRecord(String bookingId, String requestId, String agency,
                          String from, String to, String date, String time,
                          int priceXaf, int seats, String status, String cancelledAt) {
+        this(bookingId, requestId, agency, from, to, date, time,
+                priceXaf, seats, status, cancelledAt, null, false);
+    }
+
+    public BookingRecord(String bookingId, String requestId, String agency,
+                         String from, String to, String date, String time,
+                         int priceXaf, int seats, String status, String cancelledAt,
+                         String reference, boolean remote) {
         this.bookingId = bookingId;
         this.requestId = requestId;
         this.agency = agency;
@@ -42,6 +52,8 @@ public final class BookingRecord {
         this.seats = seats;
         this.status = status == null ? STATUS_CONFIRMED : status;
         this.cancelledAt = cancelledAt;
+        this.reference = reference;
+        this.remote = remote;
     }
 
     public String getBookingId() { return bookingId; }
@@ -55,6 +67,15 @@ public final class BookingRecord {
     public int getSeats() { return seats; }
     public String getStatus() { return status; }
     public String getCancelledAt() { return cancelledAt; }
+    public String getReference() { return reference; }
+
+    /** Référence à afficher : référence serveur si présente, sinon identifiant local. */
+    public String getDisplayReference() {
+        return reference == null || reference.trim().isEmpty() ? bookingId : reference;
+    }
+
+    /** Vrai pour une réservation créée sur le serveur (annulation distante). */
+    public boolean isRemote() { return remote; }
 
     public boolean isCancelled() {
         return STATUS_CANCELLED.equals(status);
@@ -63,7 +84,7 @@ public final class BookingRecord {
     /** Copie la réservation à l'état annulé (idempotent côté appelant). */
     public BookingRecord asCancelled(String cancelledAt) {
         return new BookingRecord(bookingId, requestId, agency, from, to, date, time,
-                priceXaf, seats, STATUS_CANCELLED, cancelledAt);
+                priceXaf, seats, STATUS_CANCELLED, cancelledAt, reference, remote);
     }
 
     public JSONObject toJson() throws JSONException {
@@ -79,11 +100,16 @@ public final class BookingRecord {
         json.put("seats", seats);
         json.put("status", status);
         json.put("cancelledAt", cancelledAt == null ? JSONObject.NULL : cancelledAt);
+        json.put("reference", reference == null ? JSONObject.NULL : reference);
+        json.put("remote", remote);
         return json;
     }
 
     public static BookingRecord fromJson(String raw) throws JSONException {
         JSONObject json = new JSONObject(raw);
+        String reference = json.has("reference") && !json.isNull("reference")
+                ? json.optString("reference")
+                : null;
         return new BookingRecord(
                 json.optString("bookingId", ""),
                 json.optString("requestId", ""),
@@ -97,6 +123,8 @@ public final class BookingRecord {
                 json.optString("status", STATUS_CONFIRMED),
                 json.has("cancelledAt") && !json.isNull("cancelledAt")
                         ? json.optString("cancelledAt")
-                        : null);
+                        : null,
+                reference,
+                json.optBoolean("remote", false));
     }
 }

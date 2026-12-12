@@ -4,14 +4,17 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.widget.TextView;
 
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-public class DetailActivity extends AppCompatActivity {
+import cm.allgo.ui.BaseActivity;
 
+public class DetailActivity extends BaseActivity {
+
+    public static final String EXTRA_OFFER_ID = "offerId";
+    public static final String EXTRA_TARIF_ID = "tarifId";
     public static final String EXTRA_AGENCY = "agency";
     public static final String EXTRA_FROM = "from";
     public static final String EXTRA_TO = "to";
@@ -31,6 +34,8 @@ public class DetailActivity extends AppCompatActivity {
             return insets;
         });
 
+        String offerId = getIntent().getStringExtra(EXTRA_OFFER_ID);
+        String tarifId = getIntent().getStringExtra(EXTRA_TARIF_ID);
         String agency = getIntent().getStringExtra(EXTRA_AGENCY);
         String from = getIntent().getStringExtra(EXTRA_FROM);
         String to = getIntent().getStringExtra(EXTRA_TO);
@@ -51,9 +56,15 @@ public class DetailActivity extends AppCompatActivity {
                 getString(R.string.detail_price, price));
         ((TextView) findViewById(R.id.textDetailSeats)).setText(
                 getString(R.string.detail_seats, seats));
+        ((TextView) findViewById(R.id.textDetailNotice)).setText(
+                offerId != null && !offerId.isEmpty()
+                        ? R.string.server_notice
+                        : R.string.demo_notice);
 
         findViewById(R.id.btnBook).setOnClickListener(v -> {
             Intent intent = new Intent(DetailActivity.this, BookingActivity.class);
+            intent.putExtra(BookingActivity.EXTRA_OFFER_ID, offerId);
+            intent.putExtra(BookingActivity.EXTRA_TARIF_ID, tarifId);
             intent.putExtra(BookingActivity.EXTRA_AGENCY, agency);
             intent.putExtra(BookingActivity.EXTRA_FROM, from);
             intent.putExtra(BookingActivity.EXTRA_TO, to);

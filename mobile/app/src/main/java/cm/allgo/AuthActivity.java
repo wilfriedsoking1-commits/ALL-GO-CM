@@ -8,7 +8,7 @@ import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
+import cm.allgo.ui.BaseActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -24,7 +24,7 @@ import cm.allgo.session.ServerAuthService;
 import cm.allgo.session.SessionStore;
 
 /** Inscription (F01) et connexion (F02) contre le serveur réel. */
-public class AuthActivity extends AppCompatActivity {
+public class AuthActivity extends BaseActivity {
 
     private ServerAuthService authService;
 
