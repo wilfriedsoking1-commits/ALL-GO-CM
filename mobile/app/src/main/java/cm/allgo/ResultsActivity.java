@@ -1,8 +1,6 @@
 package cm.allgo;
 
-import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -16,7 +14,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AppCompatActivity;
+import cm.allgo.ui.BaseActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -24,16 +22,20 @@ import androidx.core.view.WindowInsetsCompat;
 
 import org.json.JSONException;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 import cm.allgo.data.DemoOffers;
 import cm.allgo.model.Offer;
 import cm.allgo.network.ApiClient;
 import cm.allgo.network.ApiResult;
 import cm.allgo.network.OfferMapper;
+import cm.allgo.network.ServerConfig;
 
-public class ResultsActivity extends AppCompatActivity {
+public class ResultsActivity extends BaseActivity {
 
     public static final String EXTRA_FROM = "from";
     public static final String EXTRA_TO = "to";
@@ -41,8 +43,6 @@ public class ResultsActivity extends AppCompatActivity {
     /** Activé au jalon 3 quand le serveur M2 est disponible. */
     public static final String EXTRA_USE_SERVER = "use_server";
 
-    private static final String PREFS_NAME = "allgo_prefs";
-    private static final String KEY_SERVER_HOST = "server_host";
     private static final int PAGE_SIZE = 5;
 
     private final List<Offer> offers = new ArrayList<>();
@@ -76,6 +76,10 @@ public class ResultsActivity extends AppCompatActivity {
         from = getIntent().getStringExtra(EXTRA_FROM);
         to = getIntent().getStringExtra(EXTRA_TO);
         date = getIntent().getStringExtra(EXTRA_DATE);
+        if (date == null || date.trim().isEmpty()
+                || getString(R.string.date_not_specified).equals(date.trim())) {
+            date = new SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).format(new Date());
+        }
 
         textNotice = findViewById(R.id.textNotice);
         textLoading = findViewById(R.id.textLoading);
@@ -90,6 +94,8 @@ public class ResultsActivity extends AppCompatActivity {
         list.setOnItemClickListener((parent, view, position, id) -> {
             Offer offer = offers.get(position);
             Intent intent = new Intent(ResultsActivity.this, DetailActivity.class);
+            intent.putExtra(DetailActivity.EXTRA_OFFER_ID, offer.getOfferId());
+            intent.putExtra(DetailActivity.EXTRA_TARIF_ID, offer.getTarifId());
             intent.putExtra(DetailActivity.EXTRA_AGENCY, offer.getAgencyName());
             intent.putExtra(DetailActivity.EXTRA_FROM, offer.getFrom());
             intent.putExtra(DetailActivity.EXTRA_TO, offer.getTo());
@@ -104,11 +110,10 @@ public class ResultsActivity extends AppCompatActivity {
         findViewById(R.id.btnUseDemo).setOnClickListener(v -> showDemo());
         btnLoadMore.setOnClickListener(v -> loadOffers(nextCursor));
 
-        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        String host = prefs.getString(KEY_SERVER_HOST, "");
-        boolean useServer = getIntent().getBooleanExtra(EXTRA_USE_SERVER, false);
+        String host = ServerConfig.host(this);
+        boolean useServer = getIntent().getBooleanExtra(EXTRA_USE_SERVER, !host.isEmpty());
 
-        if (useServer && host != null && !host.isEmpty()) {
+        if (useServer && !host.isEmpty()) {
             textNotice.setText(R.string.server_notice);
             apiClient = new ApiClient();
             apiClient.configure(host, ApiClient.DEFAULT_PORT);

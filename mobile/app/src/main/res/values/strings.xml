@@ -195,4 +195,25 @@
     <string name="admin_error_generic">Action impossible : %1$s</string>
     <string name="admin_error_offer_required">Renseigne l\'identifiant du départ.</string>
     <string name="admin_error_offer_invalid">Identifiant invalide : UUID attendu (8-4-4-4-12).</string>
+
+    <!-- Réservation serveur (F09) -->
+    <string name="booking_server_notice">Réservation réelle sur le serveur ALL GO CM</string>
+    <string name="booking_login_required">Connecte-toi pour réserver ce départ sur le serveur.</string>
+    <string name="booking_lost_simulated">Réponse perdue simulée — la réservation existe peut-être : vérifie le statut.</string>
+    <string name="booking_status_not_found">Aucune réservation connue pour cette demande.</string>
+    <string name="booking_failed">Réservation refusée : %1$s</string>
+    <string name="booking_error_no_server">Serveur non configuré — renseigne l\'adresse IP sur l\'accueil.</string>
+    <string name="booking_error_unreachable">Serveur injoignable. Vérifie l\'IP et que le serveur est démarré.</string>
+    <string name="booking_error_bad_response">Réponse du serveur incomplète.</string>
+    <string name="booking_error_unauthenticated">Session expirée. Reconnecte-toi depuis Mon compte.</string>
+    <string name="booking_error_forbidden">Action réservée aux voyageurs.</string>
+    <string name="booking_error_no_capacity">Plus de place disponible sur ce départ.</string>
+    <string name="booking_error_already_departed">Ce départ est déjà parti.</string>
+    <string name="booking_error_not_found">Départ introuvable ou désactivé.</string>
+    <string name="booking_error_conflict">Cette demande a déjà été utilisée avec d\'autres informations.</string>
+    <string name="booking_error_rate_limited">Trop de demandes. Réessaie dans une minute.</string>
+    <string name="booking_error_server">Erreur interne du serveur. Réessaie plus tard.</string>
+    <string name="receipt_source_server">Réservation serveur — ALL GO CM</string>
+    <string name="ticket_notice_server">Billet émis par le serveur ALL GO CM</string>
+    <string name="my_bookings_notice">Les réservations serveur sont annulées auprès du serveur ALL GO CM.</string>
 </resources>

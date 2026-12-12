@@ -36,6 +36,7 @@
             android:textAppearance="@style/TextAppearance.ALLGO.Caption" />
 
         <TextView
+            android:id="@+id/textBookingsNotice"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"

@@ -2,6 +2,8 @@
 <resources>
     <!-- Espacements -->
     <dimen name="screen_padding">20dp</dimen>
+    <!-- Largeur maximale du contenu sur tablette / paysage. -->
+    <dimen name="content_max_width">640dp</dimen>
     <dimen name="card_padding">18dp</dimen>
     <dimen name="space_2">2dp</dimen>
     <dimen name="space_4">4dp</dimen>

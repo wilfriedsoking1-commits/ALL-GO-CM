@@ -10,7 +10,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
+import cm.allgo.ui.BaseActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -32,7 +32,7 @@ import cm.allgo.admin.AdminService;
  * Écran d'administration (F08/M06) : liste des réservations et désactivation
  * d'un départ. Le rôle est contrôlé par le serveur (FORBIDDEN pour un voyageur).
  */
-public class AdminActivity extends AppCompatActivity {
+public class AdminActivity extends BaseActivity {
 
     private final List<AdminBooking> bookings = new ArrayList<>();
     private final Set<String> disabledDepartures = new HashSet<>();
