@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Palette ALL GO CM : vert profond, ambre, surfaces claires. -->
+    <color name="color_primary">#0E7C66</color>
+    <color name="color_primary_dark">#0A5C4D</color>
+    <color name="color_primary_light">#E3F2EE</color>
+    <color name="color_ink_teal">#0A5C4D</color>
+    <color name="color_on_primary">#FFFFFF</color>
+
+    <color name="color_accent">#F5A623</color>
+    <color name="color_accent_light">#FFF3DC</color>
+    <color name="color_on_accent">#3A2A00</color>
+
+    <color name="color_surface">#FFFFFF</color>
+    <color name="color_surface_card">#FFFFFF</color>
+    <color name="color_text_primary">#15211E</color>
+    <color name="color_text_secondary">#5C6B66</color>
+    <color name="color_border">#E1E8E5</color>
+    <color name="color_divider">#E8EDEB</color>
+    <color name="color_hero_text_muted">#CCFFFFFF</color>
+    <color name="color_hero_chip">#24FFFFFF</color>
+    <color name="color_card_shadow">#14000000</color>
+
+    <color name="color_success">#1E8E5A</color>
+    <color name="color_success_light">#E4F5EC</color>
+    <color name="color_warning">#A96500</color>
+    <color name="color_warning_light">#FFF3DC</color>
+    <color name="color_danger">#B83A2E</color>
+    <color name="color_danger_light">#FBE9E7</color>
+
+    <color name="white">#FFFFFFFF</color>
+    <color name="black">#FF000000</color>
+</resources>

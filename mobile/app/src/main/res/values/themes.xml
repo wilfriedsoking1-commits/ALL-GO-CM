@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Base.Theme.ALLGOCM" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/color_primary</item>
+        <item name="colorOnPrimary">@color/color_on_primary</item>
+        <item name="colorPrimaryContainer">@color/color_primary_light</item>
+        <item name="colorOnPrimaryContainer">@color/color_primary_dark</item>
+
+        <item name="colorSecondary">@color/color_accent</item>
+        <item name="colorOnSecondary">@color/color_on_accent</item>
+        <item name="colorSecondaryContainer">@color/color_accent_light</item>
+        <item name="colorOnSecondaryContainer">@color/color_on_accent</item>
+
+        <item name="android:colorBackground">@color/color_surface</item>
+        <item name="colorSurface">@color/color_surface_card</item>
+        <item name="colorOnSurface">@color/color_text_primary</item>
+        <item name="colorSurfaceVariant">@color/color_primary_light</item>
+        <item name="colorOnSurfaceVariant">@color/color_text_secondary</item>
+        <item name="colorOutline">@color/color_border</item>
+
+        <item name="android:windowBackground">@color/color_surface</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">@bool/window_light_status_bar</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">@bool/window_light_navigation_bar</item>
+    </style>
+
+    <style name="Theme.ALLGOCM" parent="Base.Theme.ALLGOCM" />
+</resources>
