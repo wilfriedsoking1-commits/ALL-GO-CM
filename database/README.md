@@ -8,8 +8,9 @@ Schéma PostgreSQL relationnel (chaîne `ville → entreprise_transport → agen
 - `migrations/003_schema_trajets.sql` : `trajet`, `depart_programme` et `tarif`.
 - `migrations/004_schema_users.sql` : `users`, contrainte `agence.manager_user_id`, `request_results` et `registration_requests`.
 - `migrations/005_schema_reservations.sql` : `reservation` et `billet`.
+- `migrations/006_reservation_pending.sql` : index partiel sur les réservations avec un identifiant de demande, par UUID et date de création décroissante.
 - `seed/seed_demo.sql` : jeu de démonstration fictif (`_DEMO`), idempotent.
-- `verify.ps1` / `verify.sh` : exécute les 5 migrations + le seed deux fois et valide les compteurs et invariants (`places_dispo >= 0`, au moins 1 départ à `places_dispo = 1`).
+- Les scripts `verify.ps1` et `verify.sh` exécutent les six migrations et le seed deux fois, puis vérifient les compteurs et les invariants de capacité.
 
 ## Données de démonstration
 Toutes les données sont strictement fictives (`_DEMO`).
