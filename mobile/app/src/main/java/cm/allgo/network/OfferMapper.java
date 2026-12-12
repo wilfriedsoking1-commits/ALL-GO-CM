@@ -59,6 +59,8 @@ public final class OfferMapper {
                 JSONObject item = items.getJSONObject(i);
                 String[] localTime = toDouala(item.optString("departureAt", ""));
                 offers.add(new Offer(
+                        text(item, "departureId"),
+                        text(item, "tarifId"),
                         text(item, "operator"),
                         text(item, "origin"),
                         text(item, "destination"),

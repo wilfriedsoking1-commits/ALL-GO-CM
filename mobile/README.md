@@ -9,8 +9,10 @@ administration (F08/M06) implémentés et compilés.** L'interface est finalisé
 et la déconnexion passent par le serveur réel** (`REGISTER`, `LOGIN`, `LOGOUT`) ;
 aucun compte n'est stocké localement. **L'écran Administration interroge le
 serveur réel** (`ADMIN_LIST_BOOKINGS`, `ADMIN_DISABLE_OFFER`) et le refus de
-rôle est contrôlé côté serveur. La recherche et la réservation restent en **démonstration** tant que
-le serveur n'est pas joignable (voir « Connexion au serveur M2 »). Les données
+rôle est contrôlé côté serveur. La recherche, la réservation, la reprise et
+l'annulation utilisent le serveur réel dès qu'une IP est configurée ; le mode
+**démonstration** reste disponible explicitement si le serveur n'est pas joignable
+(voir « Connexion au serveur M2 »). Les données
 affichées en démonstration sont **fictives** et signalées comme telles dans
 l'interface. Les exigences du cahier des charges non encore couvertes sont
 listées dans « Limites connues / reste à faire ».
@@ -311,8 +313,8 @@ Références : `server/README.md` et `docs/03-protocole-udp.md`.
 
 - Depuis le téléphone : saisir l'**IP LAN du PC** sur l'accueil, port **50000**,
   téléphone et PC sur le **même Wi-Fi**. `127.0.0.1` désigne le téléphone, pas le PC.
-- Le contrat d'échange reste `docs/03-protocole-udp.md` (enveloppe v1, `requestId`,
-  `SEARCH_OFFERS`, `CREATE_BOOKING`, `GET_REQUEST_STATUS`).
+- Le contrat d'échange est `docs/integration/contrat-mobile-backend.md` (enveloppe v1,
+  `SEARCH_TRAJETS`, `CREATE_BOOKING`, `GET_REQUEST_STATUS`).
 
 **Branché côté mobile :**
 
@@ -320,16 +322,19 @@ Références : `server/README.md` et `docs/03-protocole-udp.md`.
    « Authentification (F01/F02) ».
 2. Administration F08 (`ADMIN_LIST_BOOKINGS`, `ADMIN_DISABLE_OFFER`) — voir
    « Administration (F08 / M06) ».
-3. Session et jeton joints aux requêtes ; réservations isolées par compte.
+3. Recherche réelle `SEARCH_TRAJETS`, avec conservation de `departureId` et `tarifId`.
+4. Réservation, reprise et annulation réelles (`CREATE_BOOKING`,
+   `GET_REQUEST_STATUS`, `CANCEL_BOOKING`) avec UUID d'enveloppe stable.
+5. Session et jeton joints aux requêtes ; réservations isolées par compte.
 
-**Reste à activer côté mobile :**
+**Reste à valider côté mobile :**
 
-1. `EXTRA_USE_SERVER` dans `ResultsActivity` (aujourd'hui : données `DemoOffers`).
-2. Remplacer `DemoBookingService` par `ApiBookingService` (`CREATE_BOOKING` /
-   `GET_REQUEST_STATUS`, puis `CANCEL_BOOKING`) sans changer les écrans.
-3. Tester le parcours complet recherche → réservation → annulation sur
+1. Tester le parcours complet recherche → réservation → annulation sur
    téléphone contre le vrai serveur et l'IP LAN (l'authentification est déjà
    validée de bout en bout).
+2. Remplacer l'historique local par la synchronisation paginée `LIST_MY_BOOKINGS`
+   et charger les reçus avec `GET_BOOKING_RECEIPT` au retour sur un autre appareil.
+3. Valider le même parcours sur DTLS ; le client Android utilise encore UDP clair.
 
 ## Limites connues / reste à faire
 
@@ -339,17 +344,17 @@ Références : `server/README.md` et `docs/03-protocole-udp.md`.
 |---|---|
 | F01 Inscription | Fait contre le serveur réel (`REGISTER` + `LOGIN`), testé de bout en bout sur téléphone. |
 | F02 Connexion / déconnexion | Fait contre le serveur réel (`LOGIN`, `LOGOUT`), testé de bout en bout ; jeton et expiration gérés. |
-| F03 Recherche | Fait pour les **bus** (origine, destination, date), conformément au choix du projet : la rubrique des autres catégories a été retirée. |
+| F03 Recherche | Branchée sur `SEARCH_TRAJETS` si une IP serveur est configurée ; repli démo explicite disponible. |
 | F04 Détail | Fait. |
-| F05 Réservation | Fait (démo idempotente, isolée par compte). |
-| F06 Mes réservations | Fait (historique isolé par compte). |
-| F07 Annulation | Fait en démo (statut, idempotence) ; restitution réelle côté serveur à brancher. |
+| F05 Réservation | Branchée sur `CREATE_BOOKING` avec `departureId`, `tarifId` et UUID stable ; démo conservée hors serveur. |
+| F06 Mes réservations | Historique local isolé par compte ; synchronisation `LIST_MY_BOOKINGS` restante. |
+| F07 Annulation | Branchée sur `CANCEL_BOOKING` pour les UUID serveur ; démo conservée pour les anciennes réservations fictives. |
 | F08 Administration | Fait contre le serveur réel (`ADMIN_LIST_BOOKINGS`, `ADMIN_DISABLE_OFFER`), testé sur téléphone ; rôle vérifié côté serveur. |
-| F09 Réseau | PING, authentification, session et administration branchés ; recherche/réservation métier à activer. |
-| F10 Reprise | Fait (« Vérifier le statut »). |
+| F09 Réseau | PING, authentification, recherche, réservation, annulation et administration branchés en UDP clair. |
+| F10 Reprise | Branchée sur `GET_REQUEST_STATUS` avec le même UUID que la création. |
 
-Ordre de travail prévu : recherche et réservation réelles (F09), puis
-restitution serveur de l'annulation (F07). Le périmètre reste **bus uniquement**.
+Ordre de validation : build/lint Android, base seedée, parcours E2E sur téléphone,
+puis synchronisation de l'historique et validation DTLS. Le périmètre reste **bus uniquement**.
 
 ## Git
 

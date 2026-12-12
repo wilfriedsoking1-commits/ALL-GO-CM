@@ -12,6 +12,8 @@ import androidx.core.view.WindowInsetsCompat;
 
 public class DetailActivity extends AppCompatActivity {
 
+    public static final String EXTRA_DEPARTURE_ID = "departure_id";
+    public static final String EXTRA_TARIF_ID = "tarif_id";
     public static final String EXTRA_AGENCY = "agency";
     public static final String EXTRA_FROM = "from";
     public static final String EXTRA_TO = "to";
@@ -32,6 +34,8 @@ public class DetailActivity extends AppCompatActivity {
         });
 
         String agency = getIntent().getStringExtra(EXTRA_AGENCY);
+        String departureId = getIntent().getStringExtra(EXTRA_DEPARTURE_ID);
+        String tarifId = getIntent().getStringExtra(EXTRA_TARIF_ID);
         String from = getIntent().getStringExtra(EXTRA_FROM);
         String to = getIntent().getStringExtra(EXTRA_TO);
         String date = getIntent().getStringExtra(EXTRA_DATE);
@@ -54,6 +58,8 @@ public class DetailActivity extends AppCompatActivity {
 
         findViewById(R.id.btnBook).setOnClickListener(v -> {
             Intent intent = new Intent(DetailActivity.this, BookingActivity.class);
+            intent.putExtra(BookingActivity.EXTRA_DEPARTURE_ID, departureId);
+            intent.putExtra(BookingActivity.EXTRA_TARIF_ID, tarifId);
             intent.putExtra(BookingActivity.EXTRA_AGENCY, agency);
             intent.putExtra(BookingActivity.EXTRA_FROM, from);
             intent.putExtra(BookingActivity.EXTRA_TO, to);

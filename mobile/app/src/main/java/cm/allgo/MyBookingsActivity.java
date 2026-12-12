@@ -22,8 +22,10 @@ import androidx.core.view.WindowInsetsCompat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import cm.allgo.booking.BookingHistoryStore;
+import cm.allgo.booking.ApiBookingService;
 import cm.allgo.booking.BookingRecord;
 import cm.allgo.booking.BookingResult;
 import cm.allgo.booking.BookingService;
@@ -35,6 +37,7 @@ public class MyBookingsActivity extends AppCompatActivity {
     private final List<BookingRecord> records = new ArrayList<>();
 
     private BookingService bookingService;
+    private ApiBookingService apiBookingService;
     private BookingAdapter adapter;
     private View empty;
 
@@ -50,6 +53,9 @@ public class MyBookingsActivity extends AppCompatActivity {
         });
 
         bookingService = new DemoBookingService(this);
+        if (ApiBookingService.isAvailable(this)) {
+            apiBookingService = new ApiBookingService(this);
+        }
         empty = findViewById(R.id.textEmptyBookings);
 
         ListView list = findViewById(R.id.listBookings);
@@ -95,7 +101,10 @@ public class MyBookingsActivity extends AppCompatActivity {
 
     private void cancel(BookingRecord record) {
         Toast.makeText(this, R.string.cancelling, Toast.LENGTH_SHORT).show();
-        bookingService.cancelBooking(record.getBookingId(), result -> {
+        BookingService target = apiBookingService != null && isUuid(record.getBookingId())
+                ? apiBookingService
+                : bookingService;
+        target.cancelBooking(record.getBookingId(), result -> {
             if (result.getStatus() == BookingResult.Status.UNKNOWN) {
                 Toast.makeText(this,
                         getString(R.string.cancel_error,
@@ -106,6 +115,14 @@ public class MyBookingsActivity extends AppCompatActivity {
             Toast.makeText(this, R.string.booking_cancelled, Toast.LENGTH_SHORT).show();
             reload();
         });
+    }
+
+    private static boolean isUuid(String value) {
+        try {
+            return value != null && UUID.fromString(value).toString().equals(value.toLowerCase());
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     private static class BookingAdapter extends ArrayAdapter<BookingRecord> {
@@ -161,5 +178,11 @@ public class MyBookingsActivity extends AppCompatActivity {
             }
             return view;
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (apiBookingService != null) apiBookingService.shutdown();
+        super.onDestroy();
     }
 }

@@ -95,6 +95,32 @@ public final class ApiClient {
         send("CANCEL_BOOKING", payload, callback);
     }
 
+    /** Réservation v2 : l'UUID d'enveloppe est conservé pour tous les rejeux. */
+    public void createBooking(String requestId, String departureId, String tarifId,
+                              boolean simulateLostResponse,
+                              Callback callback) {
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("departureId", departureId == null ? "" : departureId);
+            payload.put("tarifId", tarifId == null ? "" : tarifId);
+        } catch (JSONException e) {
+            deliver(callback, ApiResult.invalidResponse("payload de réservation"));
+            return;
+        }
+        send(requestId, "CREATE_BOOKING", payload, callback, simulateLostResponse);
+    }
+
+    public void getRequestStatus(String originalRequestId, Callback callback) {
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("originalRequestId", originalRequestId);
+        } catch (JSONException e) {
+            deliver(callback, ApiResult.invalidResponse("payload de statut"));
+            return;
+        }
+        send("GET_REQUEST_STATUS", payload, callback);
+    }
+
     /** Liste paginée des réservations (F08/M06) ; le serveur vérifie le rôle admin. */
     public void adminListBookings(String cursor, int limit, Callback callback) {
         JSONObject payload = new JSONObject();
@@ -125,18 +151,17 @@ public final class ApiClient {
                              int limit, Callback callback) {
         JSONObject payload = new JSONObject();
         try {
-            payload.put("mode", "BUS");
-            payload.put("origin", from == null ? "" : from);
-            payload.put("destination", to == null ? "" : to);
+            payload.put("originCity", from == null ? "" : from);
+            payload.put("destCity", to == null ? "" : to);
             String isoDate = toIsoDate(date);
-            payload.put("date", isoDate == null ? JSONObject.NULL : isoDate);
+            if (isoDate != null) payload.put("date", isoDate);
             payload.put("cursor", cursor == null ? JSONObject.NULL : cursor);
             payload.put("limit", limit);
         } catch (JSONException e) {
             deliver(callback, ApiResult.invalidResponse("payload de recherche"));
             return;
         }
-        send("SEARCH_OFFERS", payload, callback);
+        send("SEARCH_TRAJETS", payload, callback);
     }
 
     /** dd/MM/yyyy -> yyyy-MM-dd ; vide ou "Non précisée" -> null. */
@@ -159,13 +184,23 @@ public final class ApiClient {
     }
 
     private void send(String action, JSONObject payload, Callback callback) {
+        send(UUID.randomUUID().toString(), action, payload, callback);
+    }
+
+    private void send(String requestId, String action, JSONObject payload, Callback callback) {
+        send(requestId, action, payload, callback, false);
+    }
+
+    private void send(String requestId, String action, JSONObject payload, Callback callback,
+                      boolean simulateLostResponse) {
         final String targetHost = host;
         final int targetPort = port;
 
         executor.execute(() -> {
             ApiResult result;
             try {
-                result = call(targetHost, targetPort, action, payload);
+                result = call(targetHost, targetPort, requestId, action, payload,
+                        simulateLostResponse);
             } catch (Exception e) {
                 result = ApiResult.invalidResponse(e.getClass().getSimpleName());
             }
@@ -173,12 +208,17 @@ public final class ApiClient {
         });
     }
 
-    private ApiResult call(String targetHost, int targetPort, String action, JSONObject payload) {
+    private ApiResult call(String targetHost, int targetPort, String requestId,
+                           String action, JSONObject payload, boolean simulateLostResponse) {
         if (targetHost == null || targetHost.trim().isEmpty()) {
             return ApiResult.error("BAD_HOST", "Adresse du serveur non renseignée");
         }
 
-        String requestId = UUID.randomUUID().toString();
+        try {
+            requestId = UUID.fromString(requestId).toString();
+        } catch (IllegalArgumentException | NullPointerException e) {
+            return ApiResult.error("BAD_REQUEST", "Identifiant de requête invalide");
+        }
         JSONObject envelope = new JSONObject();
         try {
             envelope.put("v", 1);
@@ -205,6 +245,7 @@ public final class ApiClient {
         }
 
         long absoluteDeadline = System.nanoTime() + ABSOLUTE_DEADLINE_MS * 1_000_000L;
+        boolean dropNextValidResponse = simulateLostResponse;
 
         try (DatagramSocket socket = new DatagramSocket()) {
             socket.connect(address, targetPort);
@@ -250,6 +291,10 @@ public final class ApiClient {
                         continue; // mauvais identifiant : délai inchangé
                     }
 
+                    if (dropNextValidResponse) {
+                        dropNextValidResponse = false;
+                        break; // rejoue immédiatement les mêmes octets et le même UUID
+                    }
                     return parseAnswer(answer);
                 }
             }

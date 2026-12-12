@@ -38,8 +38,6 @@ public class ResultsActivity extends AppCompatActivity {
     public static final String EXTRA_FROM = "from";
     public static final String EXTRA_TO = "to";
     public static final String EXTRA_DATE = "date";
-    /** Activé au jalon 3 quand le serveur M2 est disponible. */
-    public static final String EXTRA_USE_SERVER = "use_server";
 
     private static final String PREFS_NAME = "allgo_prefs";
     private static final String KEY_SERVER_HOST = "server_host";
@@ -90,6 +88,8 @@ public class ResultsActivity extends AppCompatActivity {
         list.setOnItemClickListener((parent, view, position, id) -> {
             Offer offer = offers.get(position);
             Intent intent = new Intent(ResultsActivity.this, DetailActivity.class);
+            intent.putExtra(DetailActivity.EXTRA_DEPARTURE_ID, offer.getDepartureId());
+            intent.putExtra(DetailActivity.EXTRA_TARIF_ID, offer.getTarifId());
             intent.putExtra(DetailActivity.EXTRA_AGENCY, offer.getAgencyName());
             intent.putExtra(DetailActivity.EXTRA_FROM, offer.getFrom());
             intent.putExtra(DetailActivity.EXTRA_TO, offer.getTo());
@@ -106,9 +106,7 @@ public class ResultsActivity extends AppCompatActivity {
 
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         String host = prefs.getString(KEY_SERVER_HOST, "");
-        boolean useServer = getIntent().getBooleanExtra(EXTRA_USE_SERVER, false);
-
-        if (useServer && host != null && !host.isEmpty()) {
+        if (host != null && !host.isEmpty()) {
             textNotice.setText(R.string.server_notice);
             apiClient = new ApiClient();
             apiClient.configure(host, ApiClient.DEFAULT_PORT);

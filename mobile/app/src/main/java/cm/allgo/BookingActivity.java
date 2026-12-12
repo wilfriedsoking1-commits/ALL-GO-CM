@@ -17,6 +17,7 @@ import androidx.core.view.WindowInsetsCompat;
 import org.json.JSONException;
 
 import cm.allgo.booking.BookingHistoryStore;
+import cm.allgo.booking.ApiBookingService;
 import cm.allgo.booking.BookingRecord;
 import cm.allgo.booking.BookingRequest;
 import cm.allgo.booking.BookingRequestStore;
@@ -28,6 +29,8 @@ import cm.allgo.model.Offer;
 /** Écran Réservation : garde le même UUID tant que le résultat n'est pas sûr. */
 public class BookingActivity extends AppCompatActivity {
 
+    public static final String EXTRA_DEPARTURE_ID = "departure_id";
+    public static final String EXTRA_TARIF_ID = "tarif_id";
     public static final String EXTRA_AGENCY = "agency";
     public static final String EXTRA_FROM = "from";
     public static final String EXTRA_TO = "to";
@@ -57,6 +60,8 @@ public class BookingActivity extends AppCompatActivity {
         });
 
         offer = new Offer(
+                getIntent().getStringExtra(EXTRA_DEPARTURE_ID),
+                getIntent().getStringExtra(EXTRA_TARIF_ID),
                 getIntent().getStringExtra(EXTRA_AGENCY),
                 getIntent().getStringExtra(EXTRA_FROM),
                 getIntent().getStringExtra(EXTRA_TO),
@@ -82,7 +87,9 @@ public class BookingActivity extends AppCompatActivity {
                 getString(R.string.detail_seats, offer.getSeatsLeft()));
 
         store = new BookingRequestStore(this);
-        service = new DemoBookingService(this);
+        service = offer.isServerOffer()
+                ? new ApiBookingService(this)
+                : new DemoBookingService(this);
 
         if (store.hasPendingFor(offer)) {
             textStatus.setText(R.string.booking_pending);
@@ -164,5 +171,13 @@ public class BookingActivity extends AppCompatActivity {
 
     private void hideLoading() {
         progress.setVisibility(View.GONE);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (service instanceof ApiBookingService) {
+            ((ApiBookingService) service).shutdown();
+        }
+        super.onDestroy();
     }
 }

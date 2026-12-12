@@ -2,7 +2,8 @@
 Application mobile Android de recherche et réservation de transports au Cameroun.
 Projet académique réalisé à trois, principalement en Java, communication mobile–serveur en UDP.
 
-**État : cadrage, démo PING et module UDP/politiques d’accès testés. L’application métier reste à développer.**
+**État : mobile Android, serveur Java, PostgreSQL, protocole JSON et transport DTLS sont
+réunis sur la branche de préparation aux tests. La validation E2E téléphone/serveur reste à exécuter.**
 
 ## Responsabilités
 - Membre 1 : application Android Java, écrans et expérience utilisateur.
@@ -13,8 +14,8 @@ Projet académique réalisé à trois, principalement en Java, communication mob
 1. Lire `docs/01-cahier-des-charges.md`.
 2. Lire `docs/02-taches-et-planning.md` et prendre une tâche.
 3. Respecter `CONTRIBUTING.md` et le contrat `docs/03-protocole-udp.md`.
-4. Tester le réseau avec `network-demo/README.md`.
-5. Créer le projet Android dans `mobile/` et le serveur métier dans `server/`.
+4. Préparer PostgreSQL avec `database/README.md`, puis démarrer le serveur selon `server/README.md`.
+5. Construire et configurer l'application selon `mobile/README.md`.
 
 ## Architecture cible
 Android Java / XML → UDP JSON (DTLS à intégrer) → serveur Java → PostgreSQL.
@@ -67,4 +68,5 @@ Voir le [bilan et passage à l’équipe](docs/17-bilan-autonome-et-passage-equi
 Perte et doublons reproductibles : `scripts/udp_fault_proxy.py`.
 Limites et évolutions : [docs/integration/limites-et-evolutions.md](docs/integration/limites-et-evolutions.md).
 Audit et reste à faire : [docs/audits/rapport-finalisation-m3.md](docs/audits/rapport-finalisation-m3.md).
-Les tests utilisent des données fictives ; Android et PostgreSQL ne sont pas validés.
+Les tests utilisent des données fictives. Le build Android requiert le SDK 37 et les tests
+serveur requièrent une base PostgreSQL initialisée avec les identifiants locaux.
