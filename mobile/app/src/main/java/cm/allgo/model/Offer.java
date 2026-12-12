@@ -1,6 +1,8 @@
 package cm.allgo.model;
 
 public class Offer {
+    private final String offerId;
+    private final String tarifId;
     private final String agencyName;
     private final String from;
     private final String to;
@@ -11,6 +13,13 @@ public class Offer {
 
     public Offer(String agencyName, String from, String to, String date,
                  String departureTime, int priceXaf, int seatsLeft) {
+        this(null, null, agencyName, from, to, date, departureTime, priceXaf, seatsLeft);
+    }
+
+    public Offer(String offerId, String tarifId, String agencyName, String from, String to,
+                 String date, String departureTime, int priceXaf, int seatsLeft) {
+        this.offerId = offerId;
+        this.tarifId = tarifId;
         this.agencyName = agencyName;
         this.from = from;
         this.to = to;
@@ -20,6 +29,9 @@ public class Offer {
         this.seatsLeft = seatsLeft;
     }
 
+    public String getOfferId() { return offerId; }
+    public String getTarifId() { return tarifId; }
+    public boolean isServerOffer() { return offerId != null && !offerId.isEmpty(); }
     public String getAgencyName() { return agencyName; }
     public String getFrom() { return from; }
     public String getTo() { return to; }

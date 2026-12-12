@@ -45,9 +45,11 @@ public final class ReceiptPdfGenerator {
             body.setTextSize(13);
 
             List<String> lines = new ArrayList<>();
-            lines.add(context.getString(R.string.booking_notice));
+            lines.add(context.getString(record.isRemote()
+                    ? R.string.receipt_source_server
+                    : R.string.booking_notice));
             lines.add("");
-            lines.add(context.getString(R.string.confirmation_ref, record.getBookingId()));
+            lines.add(context.getString(R.string.confirmation_ref, record.getDisplayReference()));
             lines.add(context.getString(R.string.confirmation_request_id, record.getRequestId()));
             lines.add(context.getString(R.string.detail_agency, record.getAgency()));
             lines.add(context.getString(R.string.detail_route, record.getFrom(), record.getTo()));

@@ -58,7 +58,8 @@ public final class BookingRequestStore {
     }
 
     private static String keyOf(Offer offer) {
-        return offer.getAgencyName() + "|" + offer.getFrom() + "|" + offer.getTo()
+        return offer.getOfferId() + "|" + offer.getTarifId()
+                + "|" + offer.getAgencyName() + "|" + offer.getFrom() + "|" + offer.getTo()
                 + "|" + offer.getDate() + "|" + offer.getDepartureTime()
                 + "|" + offer.getPriceXaf() + "|" + offer.getSeatsLeft();
     }

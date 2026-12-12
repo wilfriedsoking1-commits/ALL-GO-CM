@@ -20,7 +20,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AppCompatActivity;
+import cm.allgo.ui.BaseActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
@@ -38,7 +38,7 @@ import cm.allgo.data.DemoAgencies;
 import cm.allgo.model.Agency;
 
 /** Agences proches : GPS à la demande, distance à vol d'oiseau, saisie manuelle. */
-public class NearbyAgenciesActivity extends AppCompatActivity {
+public class NearbyAgenciesActivity extends BaseActivity {
 
     private static final int REQ_LOCATION = 42;
     private static final long LOCATION_TIMEOUT_MS = 5000L;

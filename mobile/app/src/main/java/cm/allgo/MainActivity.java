@@ -8,7 +8,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
+import cm.allgo.ui.BaseActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -22,7 +22,7 @@ import cm.allgo.network.ServerConfig;
 import cm.allgo.session.ServerAuthService;
 import cm.allgo.session.SessionStore;
 
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends BaseActivity {
 
     private ApiClient apiClient;
     private ServerAuthService authService;
