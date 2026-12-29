@@ -20,4 +20,14 @@ jobs:
         with:
           python-version: '3.12'
       - name: Run all independent security checks
-        run: python scripts/verify_all.py
+        shell: bash
+        run: |
+          set -o pipefail
+          python scripts/verify_all.py 2>&1 | tee verify_all.log
+      - name: Publish failure excerpt as annotation
+        if: failure()
+        shell: bash
+        run: |
+          tail -n 20 verify_all.log | cut -c1-900 | while IFS= read -r line; do
+            echo "::error title=verify_all (${RUNNER_OS})::${line//::/ : }"
+          done
