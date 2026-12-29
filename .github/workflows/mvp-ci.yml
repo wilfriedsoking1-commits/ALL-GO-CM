@@ -1,0 +1,101 @@
+name: MVP integration CI (M3)
+on:
+  push:
+    branches: [feature/integration-mvp, dev, main]
+  pull_request:
+    branches: [feature/integration-mvp, dev, main]
+permissions:
+  contents: read
+
+jobs:
+  security-and-protocol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run credential and Git-ignore guard
+        run: python scripts/security_guard.py
+      - name: Run independent security checks, protocol and DTLS suites
+        shell: bash
+        run: |
+          set -o pipefail
+          python scripts/verify_all.py 2>&1 | tee verify_all.log
+      - name: Publish failure excerpt as annotation
+        if: failure()
+        shell: bash
+        run: |
+          tail -n 20 verify_all.log | cut -c1-900 | while IFS= read -r line; do
+            echo "::error title=verify_all (${RUNNER_OS})::${line//::/ : }"
+          done
+
+  backend-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: allgocm
+          POSTGRES_USER: allgocm_app
+          POSTGRES_PASSWORD: ci_local_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+      DB_NAME: allgocm
+      DB_USER: allgocm_app
+      DB_PASSWORD: ci_local_test_password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install postgresql-client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Apply migrations and seed twice (idempotence)
+        run: bash database/verify.sh
+      - name: Run backend PostgreSQL and DTLS integration tests
+        run: python3 server/scripts/test.py
+      - name: Run real UDP loss, duplicate and last-seat flows
+        run: python3 scripts/test_mvp_flows.py
+      - name: Run credential and Git-ignore guard
+        run: python3 scripts/security_guard.py
+
+  android-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Ensure Android platform 37.0 and build-tools 37.0.0
+        shell: bash
+        run: |
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKMANAGER" ] || SDKMANAGER="$(command -v sdkmanager)"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --channel=3 "platforms;android-37.0" "build-tools;37.0.0" >/dev/null
+      - name: Build debug APK and run unit tests
+        working-directory: mobile
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug testDebugUnitTest --no-daemon --console=plain
