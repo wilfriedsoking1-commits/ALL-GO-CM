@@ -1,7 +1,7 @@
 package cm.allgo.model;
 
 public class Offer {
-    private final String offerId;
+    private final String departureId;
     private final String tarifId;
     private final String agencyName;
     private final String from;
@@ -16,9 +16,10 @@ public class Offer {
         this(null, null, agencyName, from, to, date, departureTime, priceXaf, seatsLeft);
     }
 
-    public Offer(String offerId, String tarifId, String agencyName, String from, String to,
-                 String date, String departureTime, int priceXaf, int seatsLeft) {
-        this.offerId = offerId;
+    public Offer(String departureId, String tarifId, String agencyName,
+                 String from, String to, String date, String departureTime,
+                 int priceXaf, int seatsLeft) {
+        this.departureId = departureId;
         this.tarifId = tarifId;
         this.agencyName = agencyName;
         this.from = from;
@@ -29,9 +30,14 @@ public class Offer {
         this.seatsLeft = seatsLeft;
     }
 
-    public String getOfferId() { return offerId; }
+    public String getDepartureId() { return departureId; }
+    /** Alias de compatibilité (mobile dev) : même valeur que departureId. */
+    public String getOfferId() { return departureId; }
     public String getTarifId() { return tarifId; }
-    public boolean isServerOffer() { return offerId != null && !offerId.isEmpty(); }
+    public boolean isServerOffer() {
+        return departureId != null && !departureId.isEmpty()
+                && tarifId != null && !tarifId.isEmpty();
+    }
     public String getAgencyName() { return agencyName; }
     public String getFrom() { return from; }
     public String getTo() { return to; }

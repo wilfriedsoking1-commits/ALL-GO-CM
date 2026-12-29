@@ -1,0 +1,121 @@
+[
+  {
+    "v": 1,
+    "requestId": "838ef290-9312-4f61-8fd6-bd3f0f4e26ef",
+    "action": "PING",
+    "sessionToken": null,
+    "payload": {}
+  },
+  {
+    "v": 1,
+    "requestId": "fa1a210b-d9eb-4a65-bc78-63d1ec16300f",
+    "action": "SEARCH_AGENCIES",
+    "payload": {
+      "service": "BUS",
+      "city": "Yaoundé",
+      "limit": 5
+    }
+  },
+  {
+    "v": 1,
+    "requestId": "09e5def5-7f4f-4504-a345-06d24a907c2b",
+    "action": "SEARCH_OFFERS",
+    "payload": {
+      "mode": "BUS",
+      "origin": "Yaoundé",
+      "destination": "Douala",
+      "date": "2026-12-10",
+      "cursor": null,
+      "limit": 5
+    }
+  },
+  {
+    "v": 1,
+    "requestId": "1c4f8a2e-6b3d-4c7a-9f10-2d5e8b6a4c31",
+    "action": "SEARCH_TRAJETS",
+    "payload": {
+      "originCity": "Yaoundé",
+      "destCity": "Douala",
+      "date": "2026-12-10",
+      "limit": 5
+    }
+  },
+  {
+    "v": 1,
+    "requestId": "7b2d9c41-3e8f-4a5b-8c6d-0e1f2a3b4c5d",
+    "action": "SEARCH_DEPARTS",
+    "payload": {
+      "agencyId": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d51",
+      "date": "2026-12-10",
+      "cursor": null,
+      "limit": 5
+    }
+  },
+  {
+    "v": 1,
+    "requestId": "0a9b8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d",
+    "action": "GET_DEPART",
+    "payload": {
+      "departureId": "d3f1c2a4-8b1e-4f6a-9c2d-1e5b7a9c0d31"
+    }
+  },
+  {
+    "v": 1,
+    "requestId": "5d6e7f80-9a1b-4c2d-8e3f-4a5b6c7d8e9f",
+    "action": "CREATE_BOOKING",
+    "sessionToken": "gnDgX0VxEXtLmQw8F6bYvJ3sT5rP2cK9aZ1uN4hM7oQ",
+    "payload": {
+      "departureId": "d3f1c2a4-8b1e-4f6a-9c2d-1e5b7a9c0d31",
+      "tarifId": "7a2b9c10-4d5e-4f60-8a7b-2c3d4e5f6a70"
+    }
+  },
+  {
+    "v": 1,
+    "requestId": "9f0e1d2c-3b4a-4596-8788-99aabbccddee",
+    "action": "LIST_DEPARTS",
+    "sessionToken": "gnDgX0VxEXtLmQw8F6bYvJ3sT5rP2cK9aZ1uN4hM7oQ",
+    "payload": {
+      "agencyId": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d51",
+      "date": "2026-12-10",
+      "cursor": null,
+      "limit": 10
+    }
+  },
+  {
+    "v": 1,
+    "requestId": "2e3f4a5b-6c7d-4e8f-9a0b-1c2d3e4f5a6b",
+    "action": "ADMIN_CREATE_DEPART",
+    "sessionToken": "gnDgX0VxEXtLmQw8F6bYvJ3sT5rP2cK9aZ1uN4hM7oQ",
+    "payload": {
+      "agencyId": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d51",
+      "trajetId": "9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a",
+      "service": "BUS",
+      "date": "2026-12-12",
+      "time": "06:15:00",
+      "capacity": 60
+    }
+  },
+  {
+    "v": 1,
+    "requestId": "3f4a5b6c-7d8e-4f9a-8b0c-1d2e3f4a5b6c",
+    "action": "ADMIN_UPDATE_DEPART",
+    "sessionToken": "gnDgX0VxEXtLmQw8F6bYvJ3sT5rP2cK9aZ1uN4hM7oQ",
+    "payload": {
+      "departureId": "d3f1c2a4-8b1e-4f6a-9c2d-1e5b7a9c0d31",
+      "date": "2026-12-13",
+      "time": "07:00:00",
+      "capacity": 80
+    }
+  },
+  {
+    "v": 1,
+    "requestId": "4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d",
+    "action": "ADMIN_LIST_BOOKINGS",
+    "sessionToken": "gnDgX0VxEXtLmQw8F6bYvJ3sT5rP2cK9aZ1uN4hM7oQ",
+    "payload": {
+      "agencyId": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d51",
+      "cursor": null,
+      "limit": 5
+    }
+  }
+]

@@ -39,7 +39,11 @@ serveur dans l’APK. Aucun compte ou mot de passe réel pour la démonstration.
 
 Consigner : date, commit, environnement, procédure, attendu, observé et preuve.
 Les scénarios perte/doublon doivent être reproduits via un harnais ou proxy de test
-local ; ne pas attendre une panne Wi-Fi aléatoire. Les tests de charge restent limités
+local ; ne pas attendre une panne Wi-Fi aléatoire. Le harnais est fourni :
+`scripts/udp_fault_proxy.py` (`--drop-first-response`, `--duplicate-request N`,
+`--duplicate-response`, `--delay-ms`), auto-testé par `scripts/test_udp_fault_proxy.py`.
+Exemple : `python scripts/udp_fault_proxy.py --server 127.0.0.1:50000 --drop-first-response`
+puis pointer le client sur le port affiché par le proxy. Les tests de charge restent limités
 aux machines possédées ou explicitement autorisées.
 
 ## DevSecOps progressif

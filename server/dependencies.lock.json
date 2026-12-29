@@ -1,0 +1,6 @@
+{
+  "repository": "https://repo.maven.apache.org/maven2/org/postgresql/postgresql/42.7.5/postgresql-42.7.5.jar",
+  "artifact": "org.postgresql:postgresql",
+  "version": "42.7.5",
+  "sha256": "69020b3bd20984543e817393f2e6c01a890ef2e37a77dd11d6d8508181d079ab"
+}
