@@ -1,74 +1,49 @@
-# Strategie Git et branches — ALL GO CM
-Version 2.0 — 18 novembre 2026.
+# Stratégie Git et branches — ALL GO CM
 
-## Branches existantes
-| Branche | Proprietaire | Etat |
-|---|---|---|
-| main | equipe | Version stable, livraison finale |
-| dev | equipe | Integregation continue |
-| feature/udp-security | M3 | Socle reseau/securite (5 commits au-delà de dev) |
+**Version 3.0 — 29 décembre 2026**
+**Remplace :** la version 2.0 du 18 novembre 2026.
 
-## Branches a creer (semaine 1)
-| Branche | Proprietaire | Pointe de depart |
-|---|---|---|
-| feature/database-booking | M2 | dev |
-| feature/android-mvp | M1 | dev |
-| feature/backend-agencies | M2 | dev |
-| feature/booking-protocol | M3 | dev |
-| feature/integration-mvp | M3 | dev |
+Ce document est un résumé opérationnel. La règle complète (rituels, Definition of Done,
+procédure par tâche, consignes pour les IA) est dans **`docs/planning/rythme-equipe.md`**.
 
-## Regles
-1. **Ne jamais** committer directement sur main ou dev.
-2. **Ne jamais** faire de force-push sur les branches partagees.
-3. **Ne jamais** supprimer une branche existante sans validation de l'equipe.
-4. Toute PR part de dev et cible dev (sauf la PR finale dev → main).
-5. Les branches feature repartent de dev à jour (git merge dev dans la branche avant la PR).
-6. Une tache = une ou plusieurs PR coherentes, pas 50 commits.
+## Branches
+
+| Branche | Propriétaire | Rôle | Qui pousse | Qui fusionne |
+|---|---|---|---|---|
+| `main` | équipe | Livraison finale, **gelée** | personne | M3 (PR finale `dev` → `main`, 3 validations) |
+| `dev` | M3 | Intégration continue, reconstruite en Onde 3 | M3 | M3 (PR depuis `feature/integration-mvp`) |
+| `feature/integration-mvp` | M3 | **Branche d'intégration unique** (base : backend de `main` + mobile réel + migration `006`) | M3 | M3 (PR depuis les branches `feature/*`) |
+| `feature/android-mvp-v2` | M1 | Travail mobile | M1 | M3 |
+| `feature/backend-agencies` | M2 | Correctifs serveur | M2 | M3 |
+| `feature/database-booking` | M2 | Migrations et seed | M2 | M3 |
+| `backend+database`, `feature/android-mvp`, `codex/...` | archives | Lecture seule | personne | – |
+
+## Règles
+
+1. Toute PR cible `feature/integration-mvp`. Aucune PR vers `main` ou `dev`, sauf la PR finale de M3.
+2. Seul M3 fusionne. Aucun membre ne fusionne sa propre PR.
+3. Une tâche = une branche = une PR (≤ 10 fichiers, ≤ 300 lignes hors tests et docs).
+4. La branche doit contenir `origin/feature/integration-mvp` à jour avant la PR (`git merge`, jamais de `rebase`).
+5. Jamais de commit direct sur `main`, `dev` ou `feature/integration-mvp`.
+6. Jamais de force-push, `reset --hard` ou suppression de branche.
+7. CI verte obligatoire ; `python scripts/security_guard.py` passe ; aucun secret ni `.env`.
+8. Revue par M3 (ou M1/M2 pour une PR de M3) avant fusion.
+9. Chaque fusion est inscrite dans `docs/planning/journal-integration.md` par M3.
 
 ## Convention de commits
+
 ```text
-feat: nouvelle fonctionnalite (ex: feat: add booking handler with idempotence)
-fix: correction de bug (ex: fix: prevent double seat decrement on concurrent bookings)
-docs: mise a jour documentation
-test: ajout/modification de tests
-ci: modification des workflows GitHub Actions
-refactor: restructuration sans changement de comportement
-chore: tache de maintenance (deps, config)
+<type>(<scope>): <ID-tâche> <description courte>
 ```
 
-## Convention de PR
-- Titre : `<type>: <description courte>` (ex: `feat: implement agency search handler`)
-- Corps : description, tache liee (ID du backlog), tests executes, captures si pertinent
-- Template : `.github/pull_request_template.md`
-- Pas de PR brouillon sans raison (ex: attendre une dependance)
+Exemples : `feat(mobile): M1-S2 call SEARCH_AGENCIES and open Maps`,
+`fix(server): M2-B03 refuse update of a booked departure`,
+`test(server): M2-B07 seed freshness check on real clock`.
 
-## Politique de revue
-- Au moins 1 autre membre relit avant fusion
-- M3 relit les PR de M1/M2 (securite, protocole, tests)
-- M1 et M2 relisent les PR de M3 (contrat, transport)
-- La revue est une discussion, pas un blocage : M3 peut justifier un refus
+Types : `feat`, `fix`, `test`, `docs`, `refactor`, `chore`, `ci`.
 
-## Crites de validation avant fusion
-- [ ] CI verte
-- [ ] `security_guard.py` passe
-- [ ] Tests de la tache passes localement
-- [ ] Revue d'au moins un autre membre
-- [ ] Aucun secret ni `.env` dans les fichiers modifies
-- [ ] Contrat JSON coherent (si modification de `JsonProtocol`)
+## Voir aussi
 
-## Gestion des conflits
-1. `git fetch origin`
-2. `git merge origin/dev` dans sa branche
-3. Resoudre les conflits (pas de rebase interactive sur les branches partagees)
-4. Relancer les tests apres merge
-5. Pousser la branche mergee
-
-## Synchronisation avec dev
-- Au moins 2x par semaine, merge de dev dans chaque branche active
-- Avant de creer une PR, toujours merge de dev dans la branche
-- Si conflit avec dev : discuter avec le proprietaire de la branche avant de resoudre
-
-## Protections de branches
-- Si l'offre GitHub le permet : exiger PR + 1 approbation + CI verte pour dev et main
-- Si non disponible (offre gratuite) : regle d'equipe, verification manuelle des PR
-- Pas de push direct sur main et dev (regle equipe, pas forcement bloquee)
+- Rythme complet : `docs/planning/rythme-equipe.md`
+- Cahier des charges : `docs/01-cahier-des-charges.md`
+- Droits GitHub : `docs/git/DRITS-COLLABORATEURS.md`

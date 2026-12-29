@@ -1,4 +1,9 @@
 # Backlog MVP — ALL GO CM
+
+> **Document historique (18 novembre 2026).** Il ne fait plus règle. La référence est
+> `docs/01-cahier-des-charges.md` (v3.0), `docs/planning/rythme-equipe.md` (v3.0) et la
+> feuille de route remise à M1, M2 et M3 le 29 décembre 2026.
+
 Version 2.0 — 18 novembre 2026.
 
 Ce backlog remplace le planning initial (docs/02-taches-et-planning.md). Les anciens

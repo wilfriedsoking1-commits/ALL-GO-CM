@@ -1,4 +1,9 @@
 # Plan d'action immédiat — dès maintenant
+
+> **Document historique (18 novembre 2026).** Il ne fait plus règle. Il est remplacé par
+> `docs/planning/rythme-equipe.md` (v3.0, 29 décembre 2026) et
+> `docs/01-cahier-des-charges.md` (v3.0).
+
 Version 2.0 — 18 novembre 2026.
 
 ## Ce que chacun fait aujourd'hui
