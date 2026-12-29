@@ -1,5 +1,7 @@
 # Contrat d'integration mobile - backend
-Version 2.1 — 26 novembre 2026. Ce document est la reference pour M1 (mobile) et M2 (backend).
+Version 2.2 — 29 décembre 2026. Ce document est la reference pour M1 (mobile) et M2 (backend).
+Mise à jour M3-I1 : format des enveloppes, authentification, actions d'administration,
+preuves de rejeu / perte / doublon exécutées sur le serveur métier.
 Alignement A02 (`JsonProtocol`) : `requestId` reste dans l'enveloppe uniquement, les items
 portent `departureId` **et** `tarifId`, `LIST_DEPARTS` est privee, `GET_DEPART` renvoie
 `tariffs[]`, `time` est strictement `HH:MM:SS`, la page utile mesuree est de 2 items.
@@ -63,7 +65,7 @@ portent `departureId` **et** `tarifId`, `LIST_DEPARTS` est privee, `GET_DEPART` 
   - **Appartenance obligatoire** : le serveur verifie `tarif.depart_id = departureId` **dans la transaction de reservation** ; un `tarifId` appartenant a un autre depart est refuse en `NOT_FOUND` avant tout calcul de prix ou de place (responsabilite M2 / B04)
 - **Reponse data** : `{ "booking": { "id": string, "reference": string(16), "departureId": string, "tarifId": string, "priceXaf": int, "departureAt": string, "status": "CONFIRMED", "createdAt": string } }`
 - **Codes d'erreur** : `UNAUTHENTICATED`, `FORBIDDEN` (pas voyageur), `NOT_FOUND` (depart inconnu), `NO_CAPACITY`, `ALREADY_DEPARTED`, `REQUEST_ID_CONFLICT` (meme UUID, contenu different), `BAD_REQUEST`
-- **Ssemantique de retransmission** : meme `requestId` + meme payload = rejeu du resultat stocke (pas de double reservation)
+- **Semantique de retransmission** : meme `requestId` + meme payload = rejeu du resultat stocke (pas de double reservation)
 - **Idempotence** : table `request_results` : `UNIQUE(user_id, request_id)`
 
 #### CANCEL_BOOKING (existante, a adapter)
@@ -110,6 +112,57 @@ portent `departureId` **et** `tarifId`, `LIST_DEPARTS` est privee, `GET_DEPART` 
 - **Payload** : `{ "agencyId": string (optional pour admin global), "cursor": string|null, "limit": int(1..10) }`
   - Verifie avec le codec livre (27 novembre 2026) : `agencyId` optionnel est accepte ; l'action reste privee (`UNAUTHENTICATED` sans token). Un `agencyId` client n'est pas une preuve d'appartenance : le serveur verifie le role et l'agence en base.
 
+### Enveloppe des messages
+
+- Requête : `{ "v": 1, "requestId": UUID, "action": string, "sessionToken": string|null, "payload": { ... } }`
+- Succès : `{ "v": 1, "requestId": UUID, "ok": true, "data": { ... } }`
+- Erreur : `{ "v": 1, "requestId": UUID, "ok": false, "error": { "code": string, "message": string(1..160) } }`
+- `requestId` identifie l'échange ; toute réponse dont le `requestId` ne correspond pas est ignorée par le client.
+
+### Authentification et session
+
+#### REGISTER (publique)
+- **Payload** : `{ "email": string(3..254), "password": string(12..128), "displayName": string(1..100) }`
+- **Réponse data** : `{ "userId": string }`
+- **Codes d'erreur** : `BAD_REQUEST` (email déjà pris ou champs invalides), `REQUEST_ID_CONFLICT`, `RATE_LIMITED`
+- **Idempotence** : table `registration_requests` (`request_id`, `email`, `request_hash`, `user_id`).
+- **Défaut suivi par M2-B01** : dans le code intégré du 29/12, l'empreinte d'idempotence ne contient
+  pas le mot de passe ; même `requestId` + même email/displayName + mot de passe différent n'est pas
+  distingué. M2-B01 ajoute le hash PBKDF2 du mot de passe à l'empreinte.
+- **Note mobile** : `ServerAuthService` enchaîne `REGISTER` puis `LOGIN` ; `REGISTER` ne renvoie pas de jeton.
+
+#### LOGIN (publique)
+- **Payload** : `{ "email": string, "password": string }`
+- **Réponse data** : `{ "sessionToken": string(43), "expiresAt": string(ISO 8601) }`
+- **Codes d'erreur** : `UNAUTHENTICATED` (identifiants invalides), `RATE_LIMITED`, `TEMPORARILY_UNAVAILABLE`
+- **Session** : 30 minutes, pas de renouvellement glissant ; `LOGOUT` et `ADMIN_ASSIGN_MANAGER` révoquent
+  immédiatement le jeton. Le rôle n'est pas renvoyé par `LOGIN` ; le serveur tranche chaque action protégée.
+
+#### LOGOUT (session)
+- **Payload** : `{}` — **Réponse data** : `{ "loggedOut": true }`
+
+#### PING (publique)
+- **Payload** : `{}` — **Réponse data** : `{ "serverTime": string }`
+
+### Administration des agences
+
+#### ADMIN_CREATE_AGENCY (admin plateforme)
+- **Payload** : `{ "name": string(1..100), "service": string, "city": string(1..80), "district": string(1..80), "address": string(1..160), "latitude": number, "longitude": number, "description": string(0..200) (optional), "active": boolean (optional) }`
+- **Réponse data** : `{ "agency": {...} }`
+
+#### ADMIN_UPDATE_AGENCY (admin plateforme uniquement — décision C6)
+- **Payload** : `{ "agencyId": string, "name"|"service"|"city"|"district"|"address"|"description"|"active" (au moins un), "latitude" + "longitude" (ensemble, optionnels) }`
+- **Réponse data** : `{ "agency": {...} }`
+- **Défaut suivi par M2-B06** : dans le code intégré du 29/12, `updateAgency` accepte aussi un
+  `AGENCY_MANAGER` sur sa propre agence. M2-B06 le réserve à `PLATFORM_ADMIN` (`FORBIDDEN` sinon).
+
+#### ADMIN_ASSIGN_MANAGER (admin plateforme)
+- **Payload** : `{ "userId": string, "agencyId": string }`
+- **Réponse data** : `{ "userId": string, "agencyId": string, "role": "AGENCY_MANAGER" }`
+- **Effet** : la session active de l'utilisateur promu est révoquée immédiatement.
+- **Défaut suivi par M2-B05** : dans le code intégré du 29/12, l'ancien manager d'une agence
+  réaffectée n'est pas révoqué et deux managers peuvent coexister sur une agence.
+
 ## Regles transverses
 - Toutes les reponses sont bornees a 1200 octets JSON
 - `v` est toujours l'entier 1
@@ -125,6 +178,26 @@ portent `departureId` **et** `tarifId`, `LIST_DEPARTS` est privee, `GET_DEPART` 
 - Seule exception : `cursor` accepte `null` (premiere page) ou une chaine 1..80
 - `sessionToken: null` vaut absence : accepte pour une action publique, refuse en `UNAUTHENTICATED` pour une action privee
 - Les actions `SEARCH_OFFERS`, `GET_OFFER` et `ADMIN_*_OFFER` appartiennent au modele « offre » v1, conserve pour compatibilite ; le MVP agences utilise la chaine trajet → depart → tarif
+
+## Verification d'integration M3-I1 — 29 decembre 2026
+
+Commande : `python3 scripts/test_mvp_flows.py` (serveur metier reel dans un processus Java,
+PostgreSQL issu des migrations + seed, proxy `scripts/udp_fault_proxy.py` sur le fil).
+Resultat observe le 29/12/2026 sur `feature/integration-mvp` (`c73cad6`) :
+`ALL PASS: 4 MVP UDP flow scenarios`.
+
+| Scenario | Ce qui est verifie | Resultat |
+|---|---|---|
+| Perte de la 1re reponse `CREATE_BOOKING` | Reponse coupee par le proxy ; rejeu identique (meme `requestId`, memes octets) : 1 reservation, 1 place, `GET_REQUEST_STATUS` = `COMPLETED` avec le meme billet | PASS |
+| Doublon volontaire `CREATE_BOOKING` | Requete dupliquee sur le fil : 1 reservation, 1 place, 1 reponse exploitable | PASS |
+| `CANCEL_BOOKING` idempotent | Annulation dupliquee, rejouee avec le meme `requestId`, puis avec un nouvel UUID : `CANCELLED` a chaque fois, 1 seule place rendue, statut BDD `CANCELLED` | PASS |
+| 2 clients sur la derniere place | 2 voyageurs concurrents sur `places_dispo = 1` : 1 succes (`CONFIRMED`) + 1 `NO_CAPACITY` avec `message`, 0 place restante | PASS |
+| Coherence contrat / serveur / mobile | Champs de `booking` conformes (`id`, `reference`, `departureId`, `tarifId`, `priceXaf` issu du tarif BDD, `departureAt`, `status`, `createdAt`), `remainingSeats` de `GET_DEPART` egal a la BDD ; cote mobile, `ApiClient`, `ApiBookingService`, `ServerAuthService` et `AdminService` utilisent les memes noms d'action et de champs | PASS |
+
+Ecarts connus a la date du 29/12 : mobile pas encore branche sur `SEARCH_AGENCIES`, `GET_AGENCY`,
+`GET_DEPART`, `LIST_MY_BOOKINGS` et `GET_BOOKING_RECEIPT` (taches M1-S3 a M1-S5) ;
+`ADMIN_DISABLE_OFFER` v1 encore appele par l'ecran Administration (retrait M1-S7) ;
+seed actuel date du 10/12 donc expire (corrige par M2-B07).
 
 ## Tarifs : mecanisme prevu (A02 ne cree aucune action)
 - **Ce qui existe** : la table `tarif` du modele (`depart_id`, `categorie`, `prix_xaf`, unicite `(depart_id, categorie)`, 4 categories au maximum) ; le codec valide `tarifId` et refuse tout prix client. Aucune action de protocole ne cree, modifie ou supprime un tarif.
