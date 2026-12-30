@@ -1,8 +1,8 @@
 # Limites connues et évolutions — ALL GO CM
 
-**Version 2.1 — 30 décembre 2026.** Remplace la version 2.0 du 29 décembre 2026.
+**Version 2.2 — 30 décembre 2026.** Remplace la version 2.1 du 30 décembre 2026.
 Document D04, périmètre M3. Il décrit l'état **réel** de la base d'intégration
-`feature/integration-mvp` (`83b28af`, PR #44 M1-S1 et M1-S2 fusionnée le 30/12) au
+`feature/integration-mvp` (`2cc7dd1`, PR #44 M1-S1/S2 et PR #45 M1-S3 fusionnées le 30/12) au
 30 décembre 2026, ce qui est prouvé, ce qui ne l'est pas, et les tâches qui corrigent
 chaque écart. Il ne remplace pas le contrat
 [`contrat-mobile-backend.md`](contrat-mobile-backend.md) ni le cahier des charges v3.
@@ -63,7 +63,7 @@ l'amplification et l'allocation, il ne protège pas contre un déni de service v
 | `assignAgencyManager` ne révoque pas l'ancien manager | Deux managers possibles sur une agence (R5) | M2-B05 |
 | `ADMIN_UPDATE_AGENCY` accepte un `AGENCY_MANAGER` | Un manager modifie sa propre agence (R6, décision C6) | M2-B06 |
 | Seed daté du 10 décembre 2026, 6 agences sans les 4 agences `_DEMO` de Yaoundé | Tous les départs sont passés à la date réelle | M2-B07 |
-| Mobile non branché sur `SEARCH_AGENCIES`, `GET_AGENCY`, `GET_DEPART` | Agences, départs et tarifs non lus sur le serveur | M1-S3, M1-S4 |
+| Mobile non branché sur `GET_DEPART` (détail d'un départ) | Tarifs d'un départ non lus sur le serveur depuis le détail | M1-S4 |
 | Mobile non branché sur `LIST_MY_BOOKINGS`, `GET_BOOKING_RECEIPT`, `GET_REQUEST_STATUS` | Historique/billet encore locaux, reçu PDF non issu du serveur | M1-S5, M1-S6 |
 | Écran Administration appelle encore `ADMIN_DISABLE_OFFER` (v1) | Action hors contrat MVP agences | M1-S7 |
 | Aucun client DTLS Android | Échanges authentifiés en UDP clair | M3-DTLS, M1-S8 |
@@ -74,6 +74,14 @@ sauvegardes) et M1-S2 (plus d'IP par défaut, clé de reprise `offerId|tarifId`)
 Réserve : sur une installation déjà connectée avant la mise à jour, l'ancienne clé
 `token` en clair reste dans `SharedPreferences` jusqu'à la prochaine connexion ou
 déconnexion.
+
+Corrigés le 30/12/2026 par la PR #45 (`2cc7dd1`) : M1-S3 (agences lues depuis le
+serveur via `SEARCH_AGENCIES` et `GET_AGENCY` ; `AgencyMapper` avec pagination par
+curseur et tri par distance ; `Agency` étendu pour operator, district, address,
+distanceKm ; `NearbyAgenciesActivity` ne dépend plus de `DemoAgencies` ; garde
+`ServerConfig.host()` vide). 5 tests unitaires (`AgencyMapperTest`). Réserve :
+validation sur téléphone non faite (captures attendues), CI `dtls-tests` flaky
+(1 échec sur 3 runs, non lié au code mobile).
 
 ## 5. Limites de sécurité applicative
 
