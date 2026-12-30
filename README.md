@@ -110,7 +110,9 @@ python3 scripts/security_guard.py
 - Les échanges **authentifiés** ne sont pas encore chiffrés dans l'application Android :
   le client DTLS Android n'est pas livré (tâche M3-DTLS). Le socle DTLS Java est testé
   séparément (12 scénarios + 5 scénarios multi-pair).
-- Le jeton de session mobile est aujourd'hui stocké en clair dans `SharedPreferences` et
-  `allowBackup="true"` ; M1-S1 corrige ces deux points.
+- Le jeton de session mobile est chiffré (AES-256-GCM, clé AndroidKeyStore) depuis
+  M1-S1 (PR #44, `83b28af`), avec `allowBackup="false"` et exclusion de `allgo_session`
+  des sauvegardes. Une installation déjà connectée avant la mise à jour garde l'ancienne
+  clé `token` en clair jusqu'à la prochaine connexion ou déconnexion.
 - Ne jamais écrire « l'application est sécurisée » sans la preuve DTLS sur le téléphone.
 - Jamais de vrai mot de passe, jeton, clé ou `.env` dans Git.

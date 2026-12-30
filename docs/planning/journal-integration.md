@@ -22,6 +22,10 @@ Refusé / Bloqué.
 | 2026-12-29 | 4 (anticipé) | M3-H1 | – | `0cdac6d` | `README.md` racine et `docs/integration/limites-et-evolutions.md` v2.0 réécrits pour l'état réel du 29/12 ; harnais perte/doublon/concurrence opérationnel | Fusionné |
 | 2026-12-29 | 3 (anticipé) | M3-DEV1 | #16 | `7120138` | Reconstruction de `dev` : merge de `feature/integration-mvp` dans une branche dédiée `feature/m3-rebuild-dev`, conflits mobile résolus (8 fichiers = version `dev` conservée ; `Offer.java` = version intégration `departureId`/`tarifId` + alias `getOfferId()` ; `OfferTest` conservé), puis fast-forward de `dev`. Preuves locales : `database/verify.sh` PASS, `server/scripts/test.py` 12 PASS, `test_mvp_flows.py` 4 PASS, `./gradlew assembleDebug testDebugUnitTest` BUILD SUCCESSFUL ; CI GitHub verte sur `7120138`. PR #16 fusionnée automatiquement à l'avancement de `dev` | Fusionné |
 | 2026-12-29 | 1→6 | M3-R1 | – | – | Revue continue : **en attente** des PR de M1 et M2 (aucune PR reçue à ce jour) | En attente |
+| 2026-12-30 | 0 | M3-00 | – | – | Issues #17 à #43 créées le 30/12 à 10:57 UTC (27 tâches M1/M2/M3, toutes ouvertes, 0 commentaire) ; tag `v0.9-base-integration` poussé sur `f2e8913` ; CI du tag verte (23/23 check-runs `success` sur `f2e8913`) | Fusionné |
+| 2026-12-30 | 1→6 | M3-R1 | – | – | Audit M1/M2 du 30/12 : aucun avancement depuis le 12/12 (0/9 M1, 0/9 M2) ; PR #13 (`dev` → `main`, ouverte depuis le 05/12) toujours en conflit, à fermer ou remplacer | En attente |
+| 2026-12-30 | 1 | M1-S1, M1-S2 | #44 | `83b28af` | Revue M3 de la PR #44 (branche `feature/android-mvp-v2`, 9 fichiers, `mobile/` seulement) : jeton chiffré AES-256-GCM via AndroidKeyStore sans repli en clair (`TokenCipher`), `allowBackup="false"` + exclusion de `allgo_session.xml` ; `DEFAULT_HOST` supprimé, clé de reprise = `offerId\|tarifId` ; 2 tests unitaires (`TokenCipherTest`, `BookingRequestStoreTest`) ; 15/15 check-runs verts sur `83b28af` ; build Android non relancé localement (pas de JDK, preuve CI). Réserves : titre/description de la PR ne citent que M1-S1, cases DoD non cochées ; test local sur téléphone non fait | Fusionné |
+| 2026-12-30 | 1 | M3-DEV1 | – | `83b28af` | `dev` avancée en avance rapide de `f2e8913` à `83b28af` (M1-S1 + M1-S2) ; `main` inchangée (`3671919`) ; CI GitHub verte sur `83b28af` | Fusionné |
 | 2026-12-29 | 5 | M3-DTLS | – | – | **Bloqué** : le client DTLS Android dépend de M1-S8 et d'un téléphone réel ; aucun test DTLS sur terminal à ce jour | Bloqué |
 | 2026-12-29 | 6 | M3-DEMO | – | – | **Bloqué** : dépend du parcours complet M1/M2 et du DTLS ; PR finale `dev` → `main` non ouverte | Bloqué |
 
@@ -29,8 +33,8 @@ Refusé / Bloqué.
 
 | Onde | Date prévue | État | Bilan (faits, preuves, écarts, décisions) |
 |---|---|---|---|
-| 0 | 2026-12-29 | Terminée | Branche `feature/integration-mvp` publiée (`7120138`) ; 006 ajoutée ; docs v3 publiés ; tag `v0.9-base-integration` local ; CI toute verte sur `7120138`. Seule réserve : issues GitHub et push du tag bloqués faute de jeton dans la session. |
-| 1 | 2026-12-31 | À venir (travail M3 anticipé le 29/12) | CI mobile et MVP créées et vertes ; cause du job Ubuntu non reproduite, job vert ; reste : PR M1-S1, M1-S2, M2-B01, M2-B02 et revue. |
+| 0 | 2026-12-29 | Terminée (complétée le 30/12) | Branche `feature/integration-mvp` publiée (`7120138`) ; 006 ajoutée ; docs v3 publiés ; CI toute verte sur `7120138`. Complété le 30/12 : issues #17–#43 créées, tag `v0.9-base-integration` poussé sur `f2e8913`, CI du tag verte. |
+| 1 | 2026-12-31 | En cours (M3 anticipé le 29/12 ; M1-S1 et M1-S2 fusionnés le 30/12) | CI mobile et MVP créées et vertes ; cause du job Ubuntu non reproduite, job vert ; PR #44 fusionnée (`83b28af`) et `dev` avancée. Reste : PR M2-B01, M2-B02 ; PR #13 à fermer ; issues #17 et #18 à fermer. |
 | 2 | 2027-01-05 | À venir (M3-I1 anticipé le 29/12) | Flux perte/doublon/annulation/dernière place prouvés sur le serveur réel ; contrat v2.2 à jour ; reste : PR M1-S3, M1-S4, M2-B03, M2-B04. |
 | 3 | 2027-01-07 | À venir (M3-DEV1 anticipé le 29/12) | `dev` reconstruite et avancée en fast-forward à `7120138` (PR #16) ; CI verte ; reste : PR M1-S5, M1-S6, M2-B05, M2-B06, M2-B07. |
 | 4 | 2027-01-11 | À venir (M3-H1 anticipé le 29/12) | Harnais I03 et documentation README/limites réécrits ; reste : PR M1-S7, M2-B08, M2-B09. |
@@ -46,3 +50,6 @@ Refusé / Bloqué.
 | 2026-12-29 | Conflits mobile du merge `dev` ↔ intégration : version `dev` conservée pour 8 fichiers ; `Offer.java` garde `departureId`/`tarifId` avec alias `getOfferId()` ; `OfferTest` conservé | Résolution M3-DEV1, tracée dans la PR #16 |
 | 2026-12-29 | Cause de l'échec `security-preflight (ubuntu-latest)` du 12/12 non établie (non reproduit, job vert sur `c73cad6` et `7120138`) ; diagnostic ajouté dans le workflow | M3-CI2 |
 | 2026-12-29 | Travail M3 des ondes 1 à 4 exécuté par anticipation le 29/12 ; seules les tâches dépendant de M1/M2 restent ouvertes | Journal |
+| 2026-12-30 | PR #44 (M1-S1 + M1-S2) acceptée par M3 et fusionnée dans `feature/integration-mvp` par avance rapide (`f2e8913` → `83b28af`) ; `dev` avancée au même commit | M3-R1, M3-DEV1 |
+| 2026-12-30 | Réserves acceptées sans blocage : titre/description de la PR #44 incomplets, cases DoD non cochées, ancien jeton en clair possible sur une installation déjà connectée avant mise à jour jusqu'à reconnexion/déconnexion | M1-S1, M1-S2 |
+| 2026-12-30 | M1 peut enchaîner sur M1-S3 (serveur : `SEARCH_AGENCIES`, `GET_AGENCY`, `SEARCH_DEPARTS`, `GET_DEPART` déjà servis ; contrat v2.2). Preuve S3 avec les 4 agences `_DEMO` de Yaoundé et recherche de départs à date réelle : dépend de M2-B07 (seed), pas encore fait | M3 |
