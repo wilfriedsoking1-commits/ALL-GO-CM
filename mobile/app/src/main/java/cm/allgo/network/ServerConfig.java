@@ -10,21 +10,16 @@ public final class ServerConfig {
     public static final String KEY_HOST = "server_host";
 
     /**
-     * Adresse du serveur ALL GO CM utilisée tant qu'aucune adresse n'a été
-     * saisie dans l'application. Modifiable à l'écran d'accueil (bouton Tester).
+     * Aucune adresse n'est codée en dur : l'adresse est saisie à l'écran d'accueil
+     * (bouton PING) ou fournie par une configuration explicite de l'appareil.
      */
-    public static final String DEFAULT_HOST = "172.20.10.3";
-
     private ServerConfig() { }
 
     public static String host(Context context) {
         SharedPreferences prefs = context.getApplicationContext()
                 .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String value = prefs.getString(KEY_HOST, "");
-        if (value == null || value.trim().isEmpty()) {
-            return DEFAULT_HOST;
-        }
-        return value.trim();
+        return value == null ? "" : value.trim();
     }
 
     public static void save(Context context, String host) {

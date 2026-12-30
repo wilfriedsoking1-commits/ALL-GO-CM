@@ -57,10 +57,12 @@ public final class BookingRequestStore {
                 .apply();
     }
 
-    private static String keyOf(Offer offer) {
-        return offer.getOfferId() + "|" + offer.getTarifId()
-                + "|" + offer.getAgencyName() + "|" + offer.getFrom() + "|" + offer.getTo()
-                + "|" + offer.getDate() + "|" + offer.getDepartureTime()
-                + "|" + offer.getPriceXaf() + "|" + offer.getSeatsLeft();
+    /**
+     * Clé stable de reprise : seulement les identifiants serveur.
+     * Le compte est déjà isolé par le suffixe de clé issu de SessionStore.ownerKey().
+     * Jamais de prix, places, libellés ou horaires affichés (R1 / R7).
+     */
+    static String keyOf(Offer offer) {
+        return offer.getOfferId() + "|" + offer.getTarifId();
     }
 }
