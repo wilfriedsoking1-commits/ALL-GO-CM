@@ -157,6 +157,38 @@ public final class ApiClient {
         send("ADMIN_DISABLE_OFFER", payload, callback);
     }
 
+    /** Recherche paginée des agences par ville ou coordonnées. */
+    public void searchAgencies(String city, Double lat, Double lon, String cursor,
+                               int limit, Callback callback) {
+        JSONObject payload = new JSONObject();
+        try {
+            if (city != null && !city.trim().isEmpty()) {
+                payload.put("city", canonicalCity(city));
+            }
+            if (lat != null && lon != null) {
+                payload.put("lat", lat);
+                payload.put("lon", lon);
+            }
+            payload.put("cursor", cursor == null ? JSONObject.NULL : cursor);
+            payload.put("limit", limit);
+        } catch (JSONException e) {
+            deliver(callback, ApiResult.invalidResponse("recherche d'agence"));
+            return;
+        }
+        send("SEARCH_AGENCIES", payload, callback);
+    }
+
+    /** Charge le détail d'une agence depuis son identifiant serveur. */
+    public void getAgency(String agencyId, Callback callback) {
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("agencyId", agencyId);
+        } catch (JSONException e) {
+            deliver(callback, ApiResult.invalidResponse("identifiant d'agence"));
+            return;
+        }
+        send("GET_AGENCY", payload, callback);
+    }
     /**
      * Recherche des départs réels. On utilise SEARCH_TRAJETS car cette action
      * renvoie le couple departureId + tarifId nécessaire à la réservation,

@@ -38,7 +38,7 @@
             android:paddingTop="6dp"
             android:paddingEnd="12dp"
             android:paddingBottom="6dp"
-            android:text="@string/demo_notice"
+            android:text="@string/agency_server_notice"
             android:textAppearance="@style/TextAppearance.ALLGO.Notice" />
     </LinearLayout>
 
@@ -112,6 +112,15 @@
                 android:inputType="textCapWords"
                 android:singleLine="true" />
 
+            <EditText
+                android:id="@+id/inputDistrict"
+                style="@style/Widget.ALLGO.Input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:hint="@string/hint_agency_district"
+                android:inputType="textCapWords"
+                android:singleLine="true" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnSearchCity"
                 style="@style/Widget.ALLGO.Button.Outlined"

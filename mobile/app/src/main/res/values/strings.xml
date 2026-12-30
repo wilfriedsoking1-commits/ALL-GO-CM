@@ -216,4 +216,14 @@
     <string name="receipt_source_server">Réservation serveur — ALL GO CM</string>
     <string name="ticket_notice_server">Billet émis par le serveur ALL GO CM</string>
     <string name="my_bookings_notice">Les réservations serveur sont annulées auprès du serveur ALL GO CM.</string>
+    <string name="hint_agency_district">Quartier (facultatif)</string>
+    <string name="agency_server_notice">Agences de démonstration fournies par le serveur.</string>
+    <string name="agency_server_missing">Configure le serveur depuis l’accueil.</string>
+    <string name="agency_loading">Recherche des agences…</string>
+    <string name="agency_detail_error">Impossible de charger le détail de l’agence.</string>
+    <string name="agency_open_maps">Ouvrir dans Maps</string>
+    <string name="agency_maps_unavailable">Aucune application de carte disponible.</string>
+    <string name="agency_search_error">Recherche impossible : %1$s</string>
+    <string name="agency_location_rationale">La position est envoyée au serveur pour classer les agences par distance.</string>
+    <string name="agency_results_count">%1$d agence(s) trouvée(s)</string>
 </resources>

@@ -34,7 +34,11 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
-import cm.allgo.data.DemoAgencies;
+import cm.allgo.network.ApiClient;
+import cm.allgo.network.AgencyMapper;
+import cm.allgo.network.ServerConfig;
+import java.util.HashSet;
+import java.util.Set;
 import cm.allgo.model.Agency;
 
 /** Agences proches : GPS à la demande, distance à vol d'oiseau, saisie manuelle. */
@@ -50,6 +54,9 @@ public class NearbyAgenciesActivity extends BaseActivity {
     private Location lastLocation;
     private TextView textStatus;
     private EditText inputCity;
+    private EditText inputDistrict;
+    private final ApiClient apiClient = new ApiClient();
+    private int searchVersion;
     private LocationManager locationManager;
 
     @SuppressWarnings("deprecation")
@@ -92,17 +99,20 @@ public class NearbyAgenciesActivity extends BaseActivity {
 
         textStatus = findViewById(R.id.textLocationStatus);
         inputCity = findViewById(R.id.inputCity);
+        inputDistrict = findViewById(R.id.inputDistrict);
         locationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
 
         adapter = new AgencyAdapter(this, items);
         ListView list = findViewById(R.id.listAgencies);
         list.setAdapter(adapter);
+        list.setOnItemClickListener((parent, view, position, id) ->
+                showAgency(items.get(position).agency));
 
         findViewById(R.id.btnUseLocation).setOnClickListener(v -> useLocation());
         findViewById(R.id.btnSearchCity).setOnClickListener(v -> filterManual());
 
         textStatus.setText(R.string.location_hint);
-        fill("", false);
+
     }
 
     private void useLocation() {
@@ -111,7 +121,7 @@ public class NearbyAgenciesActivity extends BaseActivity {
                 != PackageManager.PERMISSION_GRANTED) {
             if (ActivityCompat.shouldShowRequestPermissionRationale(
                     this, Manifest.permission.ACCESS_COARSE_LOCATION)) {
-                textStatus.setText(R.string.location_rationale);
+                textStatus.setText(R.string.agency_location_rationale);
             }
             ActivityCompat.requestPermissions(this,
                     new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
@@ -129,7 +139,7 @@ public class NearbyAgenciesActivity extends BaseActivity {
             readLocation();
         } else {
             textStatus.setText(R.string.location_denied);
-            fill(inputCity.getText().toString().trim(), false);
+
         }
     }
 
@@ -197,42 +207,120 @@ public class NearbyAgenciesActivity extends BaseActivity {
 
     private void showWithLocation(Location location) {
         lastLocation = location;
-        textStatus.setText(R.string.location_found);
-        fill(inputCity.getText().toString().trim(), true);
+        search(null, location.getLatitude(), location.getLongitude(), "");
     }
 
     private void filterManual() {
-        fill(inputCity.getText().toString().trim(), lastLocation != null);
+        String city = inputCity.getText().toString().trim();
+        if (city.isEmpty()) {
+            inputCity.setError(getString(R.string.hint_city));
+            return;
+        }
+        lastLocation = null;
+        search(city, null, null, inputDistrict.getText().toString().trim());
     }
 
-    private void fill(String query, boolean sortByDistance) {
+    private boolean configureServer() {
+        String host = ServerConfig.host(this);
+        if (host.isEmpty()) {
+            textStatus.setText(R.string.agency_server_missing);
+            return false;
+        }
+        apiClient.configure(host, ApiClient.DEFAULT_PORT);
+        return true;
+    }
+
+    private void search(String city, Double lat, Double lon, String district) {
+        int version = ++searchVersion;
         items.clear();
-        String normalizedQuery = normalize(query);
-        for (Agency agency : DemoAgencies.all()) {
-            if (!normalizedQuery.isEmpty()
-                    && !normalize(agency.getCity()).contains(normalizedQuery)
-                    && !normalize(agency.getName()).contains(normalizedQuery)) {
-                continue;
-            }
-            Float distance = null;
-            if (sortByDistance && lastLocation != null) {
-                distance = distanceKm(lastLocation.getLatitude(), lastLocation.getLongitude(),
-                        agency.getLatitude(), agency.getLongitude());
-            }
-            items.add(new AgencyItem(agency, distance));
-        }
-
-        if (sortByDistance && lastLocation != null) {
-            Collections.sort(items, (a, b) -> Float.compare(a.distance, b.distance));
-        } else {
-            Collections.sort(items, (a, b) -> a.agency.getName().compareTo(b.agency.getName()));
-        }
         adapter.notifyDataSetChanged();
-        if (items.isEmpty()) {
-            textStatus.setText(R.string.no_agencies);
-        }
+        if (!configureServer()) return;
+        textStatus.setText(R.string.agency_loading);
+        loadPage(city, lat, lon, district, null, version,
+                new ArrayList<>(), new HashSet<>());
     }
 
+    private void loadPage(String city, Double lat, Double lon, String district,
+                          String cursor, int version, List<Agency> collected,
+                          Set<String> seenCursors) {
+        apiClient.searchAgencies(city, lat, lon, cursor, 10, result -> {
+            if (version != searchVersion || isFinishing() || isDestroyed()) return;
+            if (!result.isOk()) {
+                textStatus.setText(getString(R.string.agency_search_error, result.getLabel()));
+                return;
+            }
+            try {
+                AgencyMapper.AgenciesPage page = AgencyMapper.fromApiResult(result);
+                collected.addAll(page.getAgencies());
+                if (page.hasMore()) {
+                    if (!seenCursors.add(page.getNextCursor())) {
+                        textStatus.setText(R.string.agency_detail_error);
+                        return;
+                    }
+                    loadPage(city, lat, lon, district, page.getNextCursor(),
+                            version, collected, seenCursors);
+                    return;
+                }
+                String filter = normalize(district);
+                for (Agency agency : collected) {
+                    if (!filter.isEmpty() && !normalize(agency.getDistrict()).contains(filter)) {
+                        continue;
+                    }
+                    Float distance = agency.getDistanceKm();
+                    if (distance != null && !Float.isFinite(distance)) distance = null;
+                    items.add(new AgencyItem(agency, distance));
+                }
+                adapter.notifyDataSetChanged();
+                if (items.isEmpty()) textStatus.setText(R.string.no_agencies);
+                else if (lat != null) textStatus.setText(R.string.location_found);
+                else textStatus.setText(getString(R.string.agency_results_count, items.size()));
+            } catch (org.json.JSONException e) {
+                textStatus.setText(getString(R.string.agency_search_error,
+                        "réponse serveur invalide"));
+            }
+        });
+    }
+
+    private void showAgency(Agency agency) {
+        if (agency.getAgencyId().isEmpty() || !configureServer()) return;
+        int version = searchVersion;
+        apiClient.getAgency(agency.getAgencyId(), result -> {
+            if (version != searchVersion || isFinishing() || isDestroyed()) return;
+            if (!result.isOk()) {
+                textStatus.setText(R.string.agency_detail_error);
+                return;
+            }
+            try {
+                Agency detail = AgencyMapper.fromAgencyDataJson(result.getData());
+                String description = detail.getOperator() + "\n" + detail.getCity()
+                        + (detail.getDistrict().isEmpty() ? "" : " · " + detail.getDistrict())
+                        + (detail.getAddress().isEmpty() ? "" : "\n" + detail.getAddress());
+                android.app.AlertDialog.Builder dialog = new android.app.AlertDialog.Builder(this)
+                        .setTitle(detail.getName()).setMessage(description)
+                        .setNegativeButton(android.R.string.cancel, null);
+                double lat = detail.getLatitude();
+                double lon = detail.getLongitude();
+                if (Double.isFinite(lat) && Double.isFinite(lon)
+                        && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+                    dialog.setPositiveButton(R.string.agency_open_maps, (d, which) -> {
+                        String coordinates = lat + "," + lon;
+                        String query = android.net.Uri.encode(detail.getName());
+                        android.net.Uri uri = android.net.Uri.parse(
+                                "geo:" + coordinates + "?q=" + coordinates + "(" + query + ")");
+                        try {
+                            startActivity(new android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW, uri));
+                        } catch (android.content.ActivityNotFoundException e) {
+                            textStatus.setText(R.string.agency_maps_unavailable);
+                        }
+                    });
+                }
+                dialog.show();
+            } catch (org.json.JSONException e) {
+                textStatus.setText(R.string.agency_detail_error);
+            }
+        });
+    }
     private static String normalize(String value) {
         if (value == null) return "";
         return Normalizer.normalize(value, Normalizer.Form.NFD)
@@ -254,6 +342,8 @@ public class NearbyAgenciesActivity extends BaseActivity {
     protected void onDestroy() {
         handler.removeCallbacks(locationTimeout);
         stopUpdates();
+        searchVersion++;
+        apiClient.shutdown();
         super.onDestroy();
     }
 
@@ -286,7 +376,8 @@ public class NearbyAgenciesActivity extends BaseActivity {
             ((TextView) view.findViewById(R.id.textAgencyName))
                     .setText(item.agency.getName());
             ((TextView) view.findViewById(R.id.textAgencyCity))
-                    .setText(item.agency.getCity());
+                    .setText(item.agency.getCity() + (item.agency.getDistrict().isEmpty()
+                            ? "" : " · " + item.agency.getDistrict()));
             TextView distanceView = view.findViewById(R.id.textAgencyDistance);
             if (item.distance == null) {
                 distanceView.setText("");
