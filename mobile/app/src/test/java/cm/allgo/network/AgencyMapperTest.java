@@ -33,6 +33,15 @@ public class AgencyMapperTest {
         assertEquals(11.52, agency.getLongitude(), 0.0001);
     }
 
+    @Test(expected = org.json.JSONException.class)
+    public void rejectsMissingItems() throws Exception {
+        AgencyMapper.fromDataJson("{\"nextCursor\":null}");
+    }
+
+    @Test(expected = org.json.JSONException.class)
+    public void rejectsAgencyWithoutId() throws Exception {
+        AgencyMapper.fromDataJson("{\"items\":[{\"name\":\"Agence\"}]}");
+    }
     @Test
     public void recognizesLastPage() throws Exception {
         AgencyMapper.AgenciesPage page =

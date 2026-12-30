@@ -46,7 +46,7 @@ public final class AgencyMapper {
 
     public static AgenciesPage fromDataJson(String dataJson) throws JSONException {
         JSONObject data = new JSONObject(dataJson);
-        JSONArray items = data.optJSONArray("items");
+        JSONArray items = data.getJSONArray("items");
         List<Agency> agencies = new ArrayList<>();
         if (items != null) {
             for (int i = 0; i < items.length(); i++) {
@@ -65,7 +65,10 @@ public final class AgencyMapper {
         return fromItem(new JSONObject(dataJson));
     }
 
-    private static Agency fromItem(JSONObject item) {
+    private static Agency fromItem(JSONObject item) throws JSONException {
+        if (text(item, "agencyId").isEmpty()) {
+            throw new JSONException("Identifiant agence absent");
+        }
         Object distance = item.opt("distanceKm");
         Float distanceKm = (distance == null || distance == JSONObject.NULL)
                 ? null
