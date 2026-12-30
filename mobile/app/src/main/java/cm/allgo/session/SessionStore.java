@@ -13,12 +13,13 @@ import java.util.regex.Pattern;
 
 /**
  * Session : jeton renvoyé par le serveur, identité et expiration.
- * Le jeton est conservé uniquement sur le téléphone (SharedPreferences privées).
+ * Le jeton n'est jamais écrit en clair : il est chiffré avec une clé AndroidKeyStore
+ * avant stockage, et gardé en mémoire pendant la vie du processus.
  */
 public final class SessionStore {
 
     private static final String PREFS = "allgo_session";
-    private static final String KEY_TOKEN = "token";
+    private static final String KEY_ENCRYPTED_TOKEN = "token_enc";
     private static final String KEY_EMAIL = "email";
     private static final String KEY_NAME = "display_name";
     private static final String KEY_ROLE = "role";
@@ -29,17 +30,27 @@ public final class SessionStore {
 
     public static final String ROLE_TRAVELER = "TRAVELER";
 
+    private static volatile String memoryToken;
+
+    private final Context appContext;
     private final SharedPreferences prefs;
 
     public SessionStore(Context context) {
-        prefs = context.getApplicationContext()
-                .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        appContext = context.getApplicationContext();
+        prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
     public void save(String token, String email, String displayName,
                      String role, long expiresAtMillis) {
+        String encrypted = TokenCipher.encrypt(appContext, token);
+        if (encrypted == null) {
+            // Pas de Keystore disponible : on ne persiste aucune session, jamais en clair.
+            clear();
+            return;
+        }
+        memoryToken = token;
         prefs.edit()
-                .putString(KEY_TOKEN, token)
+                .putString(KEY_ENCRYPTED_TOKEN, encrypted)
                 .putString(KEY_EMAIL, email)
                 .putString(KEY_NAME, displayName)
                 .putString(KEY_ROLE, role == null ? ROLE_TRAVELER : role)
@@ -59,7 +70,7 @@ public final class SessionStore {
     }
 
     public boolean isLoggedIn() {
-        String token = prefs.getString(KEY_TOKEN, null);
+        String token = readToken();
         long expiresAt = prefs.getLong(KEY_EXPIRES_AT, 0L);
         if (token == null || token.isEmpty() || expiresAt <= System.currentTimeMillis()) {
             clear();
@@ -69,7 +80,18 @@ public final class SessionStore {
     }
 
     public String getToken() {
-        return isLoggedIn() ? prefs.getString(KEY_TOKEN, null) : null;
+        return isLoggedIn() ? readToken() : null;
+    }
+
+    /** Retourne le jeton en mémoire ou le déchiffre depuis les préférences. */
+    private String readToken() {
+        if (memoryToken != null && !memoryToken.isEmpty()) {
+            return memoryToken;
+        }
+        String encrypted = prefs.getString(KEY_ENCRYPTED_TOKEN, null);
+        if (encrypted == null || encrypted.isEmpty()) return null;
+        memoryToken = TokenCipher.decrypt(appContext, encrypted);
+        return memoryToken;
     }
 
     public String getEmail() {
@@ -87,6 +109,7 @@ public final class SessionStore {
     }
 
     public void clear() {
+        memoryToken = null;
         prefs.edit().clear().apply();
     }
 
