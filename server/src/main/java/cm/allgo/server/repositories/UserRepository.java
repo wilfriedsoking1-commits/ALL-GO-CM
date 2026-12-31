@@ -1,6 +1,5 @@
 package cm.allgo.server.repositories;
 
-import cm.allgo.security.AccessPolicy.Role;
 import cm.allgo.security.LoginService;
 import cm.allgo.server.model.DomainModels.UserAccount;
 import java.util.Optional;
@@ -8,6 +7,14 @@ import java.util.UUID;
 
 /** Acces aux utilisateurs et roles. */
 public interface UserRepository extends LoginService.AccountRepository {
+    interface RegistrationCrypto {
+        String newPasswordHash();
+
+        String idempotenceHash(String passwordHash);
+
+        boolean matchesPassword(String existingPasswordHash);
+    }
+
     Optional<UserAccount> findUserByNormalizedEmail(String email);
 
     Optional<UserAccount> findUserById(UUID userId);
@@ -15,9 +22,8 @@ public interface UserRepository extends LoginService.AccountRepository {
     UUID registerTravelerIdempotent(
             UUID requestId,
             String normalizedEmail,
-            String passwordHash,
             String displayName,
-            String requestHash);
+            RegistrationCrypto crypto);
 
     void assignAgencyManager(UUID userId, UUID agencyId);
 

@@ -54,20 +54,36 @@ public final class AuthHandler {
         if (displayName.isEmpty()) {
             throw new ServiceException(ErrorCode.BAD_REQUEST, "Nom affiche invalide");
         }
-        String requestHash = IdempotenceHasher.hash(
-                req.getAction(),
-                Map.of("email", normalizedEmail, "displayName", displayName));
 
         char[] password = HandlerHelper.str(req.getPayload(), "password").toCharArray();
-        String hash;
         try {
-            hash = hasher.hash(password);
+            UserRepository.RegistrationCrypto crypto = new UserRepository.RegistrationCrypto() {
+                @Override
+                public String newPasswordHash() {
+                    return hasher.hash(password);
+                }
+
+                @Override
+                public String idempotenceHash(String passwordHash) {
+                    return IdempotenceHasher.hash(
+                            req.getAction(),
+                            Map.of(
+                                    "email", normalizedEmail,
+                                    "displayName", displayName,
+                                    "passwordHash", passwordHash));
+                }
+
+                @Override
+                public boolean matchesPassword(String existingPasswordHash) {
+                    return hasher.verify(password, existingPasswordHash);
+                }
+            };
+            UUID userId = users.registerTravelerIdempotent(
+                    req.getId(), normalizedEmail, displayName, crypto);
+            return Map.of("userId", userId.toString());
         } finally {
             Arrays.fill(password, '\0');
         }
-        UUID userId = users.registerTravelerIdempotent(
-                req.getId(), normalizedEmail, hash, displayName, requestHash);
-        return Map.of("userId", userId.toString());
     }
 
     public Map<String, Object> login(Request req, InetAddress source) {

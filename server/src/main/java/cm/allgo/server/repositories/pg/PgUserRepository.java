@@ -62,24 +62,13 @@ public final class PgUserRepository implements UserRepository {
     public UUID registerTravelerIdempotent(
             UUID requestId,
             String normalizedEmail,
-            String passwordHash,
             String displayName,
-            String requestHash) {
+            RegistrationCrypto crypto) {
         try {
             return pool.inTransaction(conn -> {
-                String checkReq = "SELECT request_hash, user_id FROM registration_requests WHERE request_id = ? FOR UPDATE";
-                try (PreparedStatement ps = conn.prepareStatement(checkReq)) {
-                    ps.setObject(1, requestId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (rs.next()) {
-                            String existingHash = rs.getString("request_hash");
-                            if (!existingHash.equals(requestHash)) {
-                                throw new ServiceException(ErrorCode.REQUEST_ID_CONFLICT,
-                                        "Conflit sur requestId");
-                            }
-                            return (UUID) rs.getObject("user_id");
-                        }
-                    }
+                Optional<UUID> existing = findAndVerifyRegistration(conn, requestId, crypto);
+                if (existing.isPresent()) {
+                    return existing.get();
                 }
 
                 String checkEmail = "SELECT id FROM users WHERE email = ?";
@@ -92,6 +81,9 @@ public final class PgUserRepository implements UserRepository {
                         }
                     }
                 }
+
+                String passwordHash = crypto.newPasswordHash();
+                String requestHash = crypto.idempotenceHash(passwordHash);
 
                 UUID newUserId = UUID.randomUUID();
                 String insertUser = "INSERT INTO users (id, email, password_hash, display_name, role, agency_id, enabled) "
@@ -119,9 +111,45 @@ public final class PgUserRepository implements UserRepository {
             throw ex;
         } catch (SQLException ex) {
             if (PgHelper.isUniqueViolation(ex)) {
+                try {
+                    Optional<UUID> replay = pool.withConnection(
+                            conn -> findAndVerifyRegistration(conn, requestId, crypto));
+                    if (replay.isPresent()) {
+                        return replay.get();
+                    }
+                } catch (ServiceException replayConflict) {
+                    throw replayConflict;
+                } catch (SQLException ignored) {
+                    // Fall through to generic BAD_REQUEST below.
+                }
                 throw new ServiceException(ErrorCode.BAD_REQUEST, "Inscription deja en cours ou email utilise");
             }
             throw new ServiceException(ErrorCode.INTERNAL_ERROR, "Erreur interne du serveur");
+        }
+    }
+
+    private static Optional<UUID> findAndVerifyRegistration(
+            java.sql.Connection conn,
+            UUID requestId,
+            RegistrationCrypto crypto) throws SQLException {
+        String checkReq = "SELECT r.request_hash, r.user_id, u.password_hash "
+                + "FROM registration_requests r "
+                + "JOIN users u ON u.id = r.user_id "
+                + "WHERE r.request_id = ? FOR UPDATE OF r";
+        try (PreparedStatement ps = conn.prepareStatement(checkReq)) {
+            ps.setObject(1, requestId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return Optional.empty();
+                }
+                String existingPasswordHash = rs.getString("password_hash");
+                String existingRequestHash = rs.getString("request_hash");
+                if (!crypto.matchesPassword(existingPasswordHash)
+                        || !existingRequestHash.equals(crypto.idempotenceHash(existingPasswordHash))) {
+                    throw new ServiceException(ErrorCode.REQUEST_ID_CONFLICT, "Conflit sur requestId");
+                }
+                return Optional.of((UUID) rs.getObject("user_id"));
+            }
         }
     }
 

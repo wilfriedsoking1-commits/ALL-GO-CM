@@ -154,14 +154,41 @@ public final class ServerIntegrationTests {
                         "password", "SuperSecure#2026",
                         "displayName", "Autre Nom"));
                 check(!conflict.isOk() && "REQUEST_ID_CONFLICT".equals(conflict.getBody().get("code")),
-                        "meme requestId + payload different -> REQUEST_ID_CONFLICT");
+                        "meme requestId + payload different -> REQUEST_ID_CONFLICT, recu: " + conflict.getBody());
 
                 Response dupEmail = sendUdp(udpAuth, Action.REGISTER, null, payload);
                 check(!dupEmail.isOk() && "BAD_REQUEST".equals(dupEmail.getBody().get("code")),
-                        "email deja pris avec nouvel UUID -> BAD_REQUEST");
+                        "email deja pris avec nouvel UUID -> BAD_REQUEST, recu: " + dupEmail.getBody());
 
                 String newToken = loginWithPass(udpAuth, email, "SuperSecure#2026");
                 check(newToken.length() == 43, "connexion du nouvel inscrit reussie");
+            });
+
+            test("M2-B01 REGISTER meme requestId et email/displayName mais mot de passe different -> REQUEST_ID_CONFLICT", () -> {
+                try (AllGoServer regServer = startServer(pool, clock, srvCert);
+                     UdpTransport udpReg = new UdpTransport(regServer.udpAddress(), new int[]{2000, 2000, 4000})) {
+                    UUID regId = UUID.randomUUID();
+                    String email = "test.b01." + regId.toString().substring(0, 8) + "@allgo-demo.cm";
+                    Map<String, Object> payload = Map.of(
+                            "email", email,
+                            "password", "SuperSecure#2026",
+                            "displayName", "Testeur M2-B01");
+
+                    Response r1 = sendUdpWithId(udpReg, regId, Action.REGISTER, null, payload);
+                    check(r1.isOk(), "M2-B01 REGISTER initial ok");
+                    String userId = (String) r1.getBody().get("userId");
+
+                    Response replay = sendUdpWithId(udpReg, regId, Action.REGISTER, null, payload);
+                    check(replay.isOk() && userId.equals(replay.getBody().get("userId")),
+                            "M2-B01 rejeu identique doit retourner le meme userId");
+
+                    Response diffPassword = sendUdpWithId(udpReg, regId, Action.REGISTER, null, Map.of(
+                            "email", email,
+                            "password", "DifferentPass#2026",
+                            "displayName", "Testeur M2-B01"));
+                    check(!diffPassword.isOk() && "REQUEST_ID_CONFLICT".equals(diffPassword.getBody().get("code")),
+                            "M2-B01 meme requestId + mot de passe different -> REQUEST_ID_CONFLICT, recu: " + diffPassword.getBody());
+                }
             });
 
             test("T08 Session expiree sans renouvellement glissant", () -> {
