@@ -1,9 +1,9 @@
 # Limites connues et évolutions — ALL GO CM
 
-**Version 2.4 — 31 décembre 2026.** Remplace la version 2.3 du 31 décembre 2026.
+**Version 2.5 — 31 décembre 2026.** Remplace la version 2.4 du 31 décembre 2026.
 Document D04, périmètre M3. Il décrit l'état **réel** de la base d'intégration
-`feature/integration-mvp` (`9fbf0e7`, PR #44 M1-S1/S2 et PR #45 M1-S3 fusionnées le 30/12,
-PR #47 M2-B01 et PR #48 M2-B02 fusionnées le 31/12) au
+`feature/integration-mvp` (`5cf6f6b`, PR #44 M1-S1/S2, PR #45 M1-S3, PR #47 M2-B01,
+PR #48 M2-B02, PR #49 M2-B03 et PR #50 M2-B07 fusionnées au 31/12) au
 31 décembre 2026, ce qui est prouvé, ce qui ne l'est pas, et les tâches qui corrigent
 chaque écart. Il ne remplace pas le contrat
 [`contrat-mobile-backend.md`](contrat-mobile-backend.md) ni le cahier des charges v3.
@@ -15,7 +15,7 @@ chaque écart. Il ne remplace pas le contrat
 | Socle réseau, sessions, politiques, codec JSON, DTLS et flux sécurisés | `python3 scripts/verify_all.py` | `PASS independent security checks: 108 Java scenarios in 6 suites, 6 guard tests and 6 UDP fault-injection proxy scenarios` |
 | Serveur métier + PostgreSQL (UDP/DTLS, concurrence dernière place, idempotence après redémarrage, double annulation, droits admin, session expirée) | `python3 server/scripts/test.py` | `ALL PASS: 12 backend PostgreSQL/UDP/DTLS scenarios` |
 | Flux réels à travers le proxy de fautes (perte de la 1re réponse, doublon, annulation idempotente, 2 clients sur la dernière place, cohérence contrat) | `python3 scripts/test_mvp_flows.py` | `ALL PASS: 4 MVP UDP flow scenarios` |
-| Migrations 001→006 + seed appliqués deux fois | `bash database/verify.sh` | `PASS database verification: 5 villes, 3 entreprises, 6 agences, 8 trajets, 24 departs, 16 tarifs, 10 users, 5 reservations` |
+| Migrations 001→006 + seed appliqués deux fois | `bash database/verify.sh` | `PASS database verification: 5 villes, 3 entreprises, 9 agences, 8 trajets, 24 departs, 16 tarifs, 10 users, 5 reservations` |
 | Job GitHub `security-preflight (ubuntu-latest)` sur `c73cad6` | GitHub Actions | Vert le 29/12/2026 (l'échec du 12/12 sur `28e2187` n'a pas été reproduit ; cause exacte non établie, log du 12/12 inaccessible sans droits admin) |
 
 Ces preuves ont été exécutées le 29 décembre 2026 dans un environnement Linux avec JDK 17
@@ -57,11 +57,9 @@ l'amplification et l'allocation, il ne protège pas contre un déni de service v
 
 | Écart constaté dans le code intégré | Effet | Tâche qui corrige |
 |---|---|---|
-| `cancelBookingAtomic` accepte un départ passé resté `OPEN` | Annulation tardive et place rendue à tort (R3) | M2-B03 |
 | La recherche renvoie des départs passés | Résultats inutilisables, tests serveur qui figent l'horloge (R4) | M2-B04 |
 | `assignAgencyManager` ne révoque pas l'ancien manager | Deux managers possibles sur une agence (R5) | M2-B05 |
 | `ADMIN_UPDATE_AGENCY` accepte un `AGENCY_MANAGER` | Un manager modifie sa propre agence (R6, décision C6) | M2-B06 |
-| Seed daté du 10 décembre 2026, 6 agences sans les 4 agences `_DEMO` de Yaoundé | Tous les départs sont passés à la date réelle | M2-B07 |
 | Mobile non branché sur `GET_DEPART` (détail d'un départ) | Tarifs d'un départ non lus sur le serveur depuis le détail | M1-S4 |
 | Mobile non branché sur `LIST_MY_BOOKINGS`, `GET_BOOKING_RECEIPT`, `GET_REQUEST_STATUS` | Historique/billet encore locaux, reçu PDF non issu du serveur | M1-S5, M1-S6 |
 | Écran Administration appelle encore `ADMIN_DISABLE_OFFER` (v1) | Action hors contrat MVP agences | M1-S7 |
@@ -97,6 +95,21 @@ toute modification de date, heure ou capacité sur un départ ayant au moins une
 refusé avec `BAD_REQUEST`, désactivation puis restauration du statut) ; temps UDP passés
 de 2000 à 9000 ms dans les tests pour éviter les faux timeouts). CI PR #48 6/6 verte,
 `security_guard.py` PASS, `server/scripts/test.py` 13 scénarios PASS. Réserve : aucune.
+
+Corrigés le 31/12/2026 par la PR #49 (`b83621e`) : M2-B03 (`cancelBookingAtomic` refuse désormais
+l'annulation si l'heure du départ est passée, même quand le statut reste `OPEN` ; `ALREADY_DEPARTED`
+renvoyé, aucune place rendue ; le verrou SQL `FOR UPDATE OF r, d` relit `date_depart` et
+`heure_depart` ; test `M2-B03` ajouté dans `ServerIntegrationTests` avec horloge réelle
+(départ d'hier refusé sans rendre de place, réservation future annulable et place rendue) ;
+`server/scripts/test.py` 14/14 scénarios PASS, `security_guard.py` PASS). Réserve : aucune.
+
+Corrigés le 31/12/2026 par la PR #50 (`37b7bc3`) : M2-B07 (seed dynamique relatif à la date du
+jour, fuseau `Africa/Douala` ; 9 agences dont 4 à Yaoundé — Mvan, Nsam, Ndokoti, Bonamoussadi —
+plus 2 à Douala, 1 à Bafoussam, 1 à Bamenda, 1 à Garoua ; départs `J+1` à `J+7`, aucun départ
+`OPEN` passé ; réservations `date_depart_fige` recalculée à partir de `J+1` ; `verify.sh`/`verify.ps1`
+renforcés : 4 quartiers Yaoundé distincts, au moins 3 agences Yaoundé → Douala à `J+1`, zéro
+départ `OPEN` passé, 7 jours distincts ; `database/verify.ps1` 13/13 PASS,
+`database/verify.sh` PASS, `server/scripts/test.py` 13/13 PASS). Réserve : aucune.
 
 ## 5. Limites de sécurité applicative
 
