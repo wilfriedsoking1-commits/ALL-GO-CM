@@ -1,9 +1,9 @@
 # Limites connues et évolutions — ALL GO CM
 
-**Version 2.3 — 31 décembre 2026.** Remplace la version 2.2 du 30 décembre 2026.
+**Version 2.4 — 31 décembre 2026.** Remplace la version 2.3 du 31 décembre 2026.
 Document D04, périmètre M3. Il décrit l'état **réel** de la base d'intégration
-`feature/integration-mvp` (`845dc22`, PR #44 M1-S1/S2 et PR #45 M1-S3 fusionnées le 30/12,
-PR #47 M2-B01 fusionnée le 31/12) au
+`feature/integration-mvp` (`9fbf0e7`, PR #44 M1-S1/S2 et PR #45 M1-S3 fusionnées le 30/12,
+PR #47 M2-B01 et PR #48 M2-B02 fusionnées le 31/12) au
 31 décembre 2026, ce qui est prouvé, ce qui ne l'est pas, et les tâches qui corrigent
 chaque écart. Il ne remplace pas le contrat
 [`contrat-mobile-backend.md`](contrat-mobile-backend.md) ni le cahier des charges v3.
@@ -57,7 +57,6 @@ l'amplification et l'allocation, il ne protège pas contre un déni de service v
 
 | Écart constaté dans le code intégré | Effet | Tâche qui corrige |
 |---|---|---|
-| `updateDepart` modifie un départ déjà réservé | Peut déplacer un départ vendu (règle R2) | M2-B02 |
 | `cancelBookingAtomic` accepte un départ passé resté `OPEN` | Annulation tardive et place rendue à tort (R3) | M2-B03 |
 | La recherche renvoie des départs passés | Résultats inutilisables, tests serveur qui figent l'horloge (R4) | M2-B04 |
 | `assignAgencyManager` ne révoque pas l'ancien manager | Deux managers possibles sur une agence (R5) | M2-B05 |
@@ -90,6 +89,14 @@ vérifié et l'empreinte comparée ; même `requestId` + mot de passe différent
 CI 6/6 verte sur `845dc22`). Réserve non bloquante : le rejeu d'une inscription en
 cours au moment du déploiement (ancienne empreinte sans mot de passe) renvoie
 `REQUEST_ID_CONFLICT` ; cas rare, sans effet sur les nouveaux comptes.
+
+Corrigés le 31/12/2026 par la PR #48 (`9fbf0e7`) : M2-B02 (`updateDepart` refuse désormais
+toute modification de date, heure ou capacité sur un départ ayant au moins une réservation
+(`booked > 0` ou ligne dans `reservation`) ; la désactivation reste permise via
+`ADMIN_DISABLE_OFFER` ; test `M2-B02` ajouté dans `ServerIntegrationTests` (départ réservé
+refusé avec `BAD_REQUEST`, désactivation puis restauration du statut) ; temps UDP passés
+de 2000 à 9000 ms dans les tests pour éviter les faux timeouts). CI PR #48 6/6 verte,
+`security_guard.py` PASS, `server/scripts/test.py` 13 scénarios PASS. Réserve : aucune.
 
 ## 5. Limites de sécurité applicative
 
