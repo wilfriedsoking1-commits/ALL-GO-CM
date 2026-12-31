@@ -198,7 +198,7 @@ public final class PgBookingRepository implements BookingRepository {
 
                 String lockSql = "SELECT r.id, r.reference, r.user_id, r.depart_id, r.tarif_id, "
                         + "r.prix_xaf, r.date_depart_fige, r.statut, r.created_at, r.cancelled_at, "
-                        + "d.statut AS dep_statut "
+                        + "d.statut AS dep_statut, d.date_depart, d.heure_depart "
                         + "FROM reservation r "
                         + "JOIN depart_programme d ON d.id = r.depart_id "
                         + "WHERE r.id = ? FOR UPDATE OF r, d";
@@ -213,6 +213,7 @@ public final class PgBookingRepository implements BookingRepository {
                 Instant createdAt;
                 Instant cancelledAt;
                 String depStatut;
+                Instant realDepartureAt;
 
                 try (PreparedStatement ps = conn.prepareStatement(lockSql)) {
                     ps.setObject(1, bookingId);
@@ -230,13 +231,16 @@ public final class PgBookingRepository implements BookingRepository {
                         createdAt = PgHelper.toInstant(rs.getTimestamp("created_at"));
                         cancelledAt = PgHelper.toInstant(rs.getTimestamp("cancelled_at"));
                         depStatut = rs.getString("dep_statut");
+                        LocalDate depDate = rs.getDate("date_depart").toLocalDate();
+                        LocalTime depTime = rs.getTime("heure_depart").toLocalTime();
+                        realDepartureAt = PgHelper.toUtcInstant(depDate, depTime, zoneId);
                     }
                 }
 
                 if (!AccessPolicy.canCancelOwnBooking(principal, ownerId.toString())) {
                     throw new ServiceException(ErrorCode.FORBIDDEN, "Annulation refusee");
                 }
-                if ("DEPARTED".equals(rStatut) || "DEPARTED".equals(depStatut)) {
+                if ("DEPARTED".equals(rStatut) || "DEPARTED".equals(depStatut) || !realDepartureAt.isAfter(now)) {
                     throw new ServiceException(ErrorCode.ALREADY_DEPARTED, "Depart deja effectue");
                 }
 

@@ -30,9 +30,12 @@ import java.security.spec.ECGenParameterSpec;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Date;
@@ -516,6 +519,107 @@ public final class ServerIntegrationTests {
                     check(queryPlacesDispo(pool, DEP_4_TARIFS) == before, "aucune place decrementee");
                 });
             }
+        }
+
+        try (AllGoServer realServer = startServer(pool, Clock.systemUTC(), srvCert);
+             UdpTransport udpReal = new UdpTransport(realServer.udpAddress(), new int[]{9000, 9000, 9000})) {
+            test("M2-B03 Annulation refusee apres heure de depart (meme OPEN) sans rendre de place, horloge reelle", () -> {
+                UUID pastDepId = UUID.randomUUID();
+                UUID pastTarifId = UUID.randomUUID();
+                UUID pastResId = UUID.randomUUID();
+                UUID pastReqId = UUID.randomUUID();
+                UUID futureDepId = UUID.randomUUID();
+                UUID futureTarifId = UUID.randomUUID();
+                UUID voyageur1Id = UUID.fromString("33333333-3333-4333-8333-333333333306");
+                LocalDate yesterday = LocalDate.now(DOUALA).minusDays(1);
+                LocalDate inTwoDays = LocalDate.now(DOUALA).plusDays(2);
+                LocalTime sixAm = LocalTime.of(6, 0);
+                LocalTime tenAm = LocalTime.of(10, 0);
+                Instant pastDepUtc = yesterday.atTime(sixAm).atZone(DOUALA).toInstant();
+
+                pool.inTransaction(conn -> {
+                    String insDep = "INSERT INTO depart_programme "
+                            + "(id, agence_id, trajet_id, type_service, date_depart, heure_depart, capacite_totale, places_dispo, statut) "
+                            + "VALUES (?, ?, ?, 'BUS', ?, ?, 10, ?, 'OPEN')";
+                    try (PreparedStatement ps = conn.prepareStatement(insDep)) {
+                        ps.setObject(1, pastDepId);
+                        ps.setObject(2, UUID.fromString(AGENCY_MVAN));
+                        ps.setObject(3, UUID.fromString(TRAJET_YDE_DLA));
+                        ps.setDate(4, java.sql.Date.valueOf(yesterday));
+                        ps.setTime(5, java.sql.Time.valueOf(sixAm));
+                        ps.setInt(6, 9);
+                        ps.executeUpdate();
+
+                        ps.setObject(1, futureDepId);
+                        ps.setDate(4, java.sql.Date.valueOf(inTwoDays));
+                        ps.setTime(5, java.sql.Time.valueOf(tenAm));
+                        ps.setInt(6, 10);
+                        ps.executeUpdate();
+                    }
+                    String insTarif = "INSERT INTO tarif (id, depart_id, categorie, prix_xaf) VALUES (?, ?, 'STANDARD', 5000)";
+                    try (PreparedStatement ps = conn.prepareStatement(insTarif)) {
+                        ps.setObject(1, pastTarifId);
+                        ps.setObject(2, pastDepId);
+                        ps.executeUpdate();
+
+                        ps.setObject(1, futureTarifId);
+                        ps.setObject(2, futureDepId);
+                        ps.executeUpdate();
+                    }
+                    String insRes = "INSERT INTO reservation "
+                            + "(id, reference, user_id, depart_id, tarif_id, prix_xaf, date_depart_fige, statut, payment_state, request_id) "
+                            + "VALUES (?, ?, ?, ?, ?, 5000, ?, 'CONFIRMED', 'UNPAID', ?)";
+                    try (PreparedStatement ps = conn.prepareStatement(insRes)) {
+                        ps.setObject(1, pastResId);
+                        ps.setString(2, "ALLGO-B03T1");
+                        ps.setObject(3, voyageur1Id);
+                        ps.setObject(4, pastDepId);
+                        ps.setObject(5, pastTarifId);
+                        ps.setTimestamp(6, Timestamp.from(pastDepUtc));
+                        ps.setObject(7, pastReqId);
+                        ps.executeUpdate();
+                    }
+                    return null;
+                });
+
+                try {
+                    String tok = login(udpReal, "voyageur1@allgo-demo.cm");
+                    Response lateCancel = sendUdp(udpReal, Action.CANCEL_BOOKING, tok,
+                            Map.of("bookingId", pastResId.toString()));
+                    check(!lateCancel.isOk() && "ALREADY_DEPARTED".equals(lateCancel.getBody().get("code")),
+                            "annulation depart passe (meme OPEN) doit renvoyer ALREADY_DEPARTED, recu: " + lateCancel.getBody());
+                    check(queryPlacesDispo(pool, pastDepId.toString()) == 9,
+                            "aucune place rendue pour un depart passe");
+
+                    Response okBook = sendUdp(udpReal, Action.CREATE_BOOKING, tok,
+                            Map.of("departureId", futureDepId.toString(), "tarifId", futureTarifId.toString()));
+                    check(okBook.isOk(), "reservation future echouee: " + okBook.getBody());
+                    check(queryPlacesDispo(pool, futureDepId.toString()) == 9, "places_dispo doit decrementer a 9");
+
+                    String futureBookingId = (String) ((Map<?, ?>) okBook.getBody().get("booking")).get("id");
+                    Response okCancel = sendUdp(udpReal, Action.CANCEL_BOOKING, tok,
+                            Map.of("bookingId", futureBookingId));
+                    check(okCancel.isOk(), "annulation future echouee: " + okCancel.getBody());
+                    check(queryPlacesDispo(pool, futureDepId.toString()) == 10,
+                            "annulation future doit rendre 1 place (10)");
+                } finally {
+                    pool.inTransaction(conn -> {
+                        for (String sql : new String[]{
+                            "DELETE FROM billet WHERE reservation_id IN (SELECT id FROM reservation WHERE depart_id IN (?, ?))",
+                            "DELETE FROM reservation WHERE depart_id IN (?, ?)",
+                            "DELETE FROM tarif WHERE depart_id IN (?, ?)",
+                            "DELETE FROM depart_programme WHERE id IN (?, ?)"
+                        }) {
+                            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                                ps.setObject(1, pastDepId);
+                                ps.setObject(2, futureDepId);
+                                ps.executeUpdate();
+                            }
+                        }
+                        return null;
+                    });
+                }
+            });
         }
     }
 
