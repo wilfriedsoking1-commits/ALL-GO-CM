@@ -126,9 +126,10 @@ portent `departureId` **et** `tarifId`, `LIST_DEPARTS` est privee, `GET_DEPART` 
 - **Réponse data** : `{ "userId": string }`
 - **Codes d'erreur** : `BAD_REQUEST` (email déjà pris ou champs invalides), `REQUEST_ID_CONFLICT`, `RATE_LIMITED`
 - **Idempotence** : table `registration_requests` (`request_id`, `email`, `request_hash`, `user_id`).
-- **Défaut suivi par M2-B01** : dans le code intégré du 29/12, l'empreinte d'idempotence ne contient
-  pas le mot de passe ; même `requestId` + même email/displayName + mot de passe différent n'est pas
-  distingué. M2-B01 ajoute le hash PBKDF2 du mot de passe à l'empreinte.
+- **Corrigé le 31/12/2026 (PR #47, M2-B01)** : l'empreinte d'idempotence inclut le hash
+  PBKDF2 du mot de passe. Au rejeu, le serveur vérifie le mot de passe et compare l'empreinte :
+  même `requestId` avec un mot de passe, un email ou un nom différent → `REQUEST_ID_CONFLICT` ;
+  rejeu identique → même `userId`. Le mot de passe en clair n'est jamais stocké ni haché dans l'empreinte.
 - **Note mobile** : `ServerAuthService` enchaîne `REGISTER` puis `LOGIN` ; `REGISTER` ne renvoie pas de jeton.
 
 #### LOGIN (publique)

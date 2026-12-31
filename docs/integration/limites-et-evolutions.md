@@ -1,9 +1,10 @@
 # Limites connues et évolutions — ALL GO CM
 
-**Version 2.2 — 30 décembre 2026.** Remplace la version 2.1 du 30 décembre 2026.
+**Version 2.3 — 31 décembre 2026.** Remplace la version 2.2 du 30 décembre 2026.
 Document D04, périmètre M3. Il décrit l'état **réel** de la base d'intégration
-`feature/integration-mvp` (`2cc7dd1`, PR #44 M1-S1/S2 et PR #45 M1-S3 fusionnées le 30/12) au
-30 décembre 2026, ce qui est prouvé, ce qui ne l'est pas, et les tâches qui corrigent
+`feature/integration-mvp` (`845dc22`, PR #44 M1-S1/S2 et PR #45 M1-S3 fusionnées le 30/12,
+PR #47 M2-B01 fusionnée le 31/12) au
+31 décembre 2026, ce qui est prouvé, ce qui ne l'est pas, et les tâches qui corrigent
 chaque écart. Il ne remplace pas le contrat
 [`contrat-mobile-backend.md`](contrat-mobile-backend.md) ni le cahier des charges v3.
 
@@ -56,7 +57,6 @@ l'amplification et l'allocation, il ne protège pas contre un déni de service v
 
 | Écart constaté dans le code intégré | Effet | Tâche qui corrige |
 |---|---|---|
-| `REGISTER` : l'empreinte d'idempotence ne contient pas le mot de passe | Même `requestId` + mot de passe différent n'est pas distingué | M2-B01 |
 | `updateDepart` modifie un départ déjà réservé | Peut déplacer un départ vendu (règle R2) | M2-B02 |
 | `cancelBookingAtomic` accepte un départ passé resté `OPEN` | Annulation tardive et place rendue à tort (R3) | M2-B03 |
 | La recherche renvoie des départs passés | Résultats inutilisables, tests serveur qui figent l'horloge (R4) | M2-B04 |
@@ -82,6 +82,14 @@ distanceKm ; `NearbyAgenciesActivity` ne dépend plus de `DemoAgencies` ; garde
 `ServerConfig.host()` vide). 5 tests unitaires (`AgencyMapperTest`). Réserve :
 validation sur téléphone non faite (captures attendues), CI `dtls-tests` flaky
 (1 échec sur 3 runs, non lié au code mobile).
+
+Corrigés le 31/12/2026 par la PR #47 (`845dc22`) : M2-B01 (`REGISTER` : le hash PBKDF2
+du mot de passe entre dans l'empreinte d'idempotence ; au rejeu, le mot de passe est
+vérifié et l'empreinte comparée ; même `requestId` + mot de passe différent →
+`REQUEST_ID_CONFLICT` ; un seul calcul PBKDF2 par requête ; test `M2-B01` ajouté ;
+CI 6/6 verte sur `845dc22`). Réserve non bloquante : le rejeu d'une inscription en
+cours au moment du déploiement (ancienne empreinte sans mot de passe) renvoie
+`REQUEST_ID_CONFLICT` ; cas rare, sans effet sur les nouveaux comptes.
 
 ## 5. Limites de sécurité applicative
 

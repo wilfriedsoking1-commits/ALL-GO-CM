@@ -4,16 +4,17 @@ Application mobile Android de recherche et réservation de transport interurbain
 Projet académique réalisé à trois : mobile Android Java/XML, serveur Java et PostgreSQL,
 communication mobile–serveur en UDP (DTLS prévu pour les échanges authentifiés).
 
-**État au 30 décembre 2026 — base d'intégration `feature/integration-mvp` (`2cc7dd1`).**
+**État au 31 décembre 2026 — base d'intégration `feature/integration-mvp` (`845dc22`).**
 Le serveur métier PostgreSQL, le socle UDP/JSON/DTLS et le mobile réel (connexion,
 inscription, réservation, annulation, historique local, administration partielle) existent
-dans la même branche. M1-S1 (jeton chiffré), M1-S2 (plus d'IP par défaut) et M1-S3
-(agences lues depuis le serveur via `SEARCH_AGENCIES`/`GET_AGENCY`) sont fusionnés.
-Reste : `GET_DEPART` pour le détail des tarifs (M1-S4), historique et reçu serveur
+dans la même branche. M1-S1 (jeton chiffré), M1-S2 (plus d'IP par défaut), M1-S3
+(agences lues depuis le serveur via `SEARCH_AGENCIES`/`GET_AGENCY`) et M2-B01
+(`REGISTER` : empreinte d'idempotence avec le hash du mot de passe) sont fusionnés.
+Reste : `updateDepart` sur départ réservé (M2-B02), `GET_DEPART` pour le détail des tarifs (M1-S4), historique et reçu serveur
 (M1-S5/M1-S6), administration v2 (M1-S7), client DTLS Android (M3-DTLS/M1-S8),
 et le seed avec 4 agences `_DEMO` à Yaoundé (M2-B07, écart signalé). Aucun client
 DTLS Android n'existe. Ces écarts sont suivis par les tâches M1-S4 à M1-S9 et
-M2-B01 à M2-B09 de la feuille de route du 29 décembre 2026.
+M2-B02 à M2-B09 de la feuille de route du 29 décembre 2026.
 
 ## Équipe et périmètre
 
