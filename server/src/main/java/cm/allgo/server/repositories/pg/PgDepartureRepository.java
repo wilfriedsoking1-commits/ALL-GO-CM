@@ -319,6 +319,10 @@ public final class PgDepartureRepository implements DepartureRepository {
                 LocalDate newDate = date != null ? date : curDate;
                 LocalTime newTime = time != null ? time : curTime;
                 int booked = curCap - curDispo;
+                if (booked > 0 || hasReservation(conn, departureId)) {
+                    throw new ServiceException(ErrorCode.BAD_REQUEST,
+                            "Un depart deja reserve ne peut plus changer de date, heure ou capacite");
+                }
                 int newCap = capacity != null ? capacity : curCap;
                 if (newCap < booked) {
                     throw new ServiceException(ErrorCode.BAD_REQUEST,
@@ -545,6 +549,16 @@ public final class PgDepartureRepository implements DepartureRepository {
             throw ex;
         } catch (SQLException ex) {
             throw new ServiceException(ErrorCode.INTERNAL_ERROR, "Erreur interne du serveur");
+        }
+    }
+
+    private static boolean hasReservation(java.sql.Connection conn, UUID departureId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT 1 FROM reservation WHERE depart_id = ? LIMIT 1")) {
+            ps.setObject(1, departureId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
         }
     }
 

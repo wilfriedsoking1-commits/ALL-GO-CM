@@ -106,7 +106,7 @@ public final class ServerIntegrationTests {
         CertIdentity srvCert = issueCert(ca, "ALLGO Test Server", false, "allgo.test");
 
         try (AllGoServer authServer = startServer(pool, clock, srvCert);
-             UdpTransport udpAuth = new UdpTransport(authServer.udpAddress(), new int[]{2000, 2000, 4000})) {
+             UdpTransport udpAuth = new UdpTransport(authServer.udpAddress(), new int[]{9000, 9000, 9000})) {
 
             test("T01/B01 PING UDP retourne serverTime correle", () -> {
                 Response res = sendUdp(udpAuth, Action.PING, null, Map.of());
@@ -166,7 +166,7 @@ public final class ServerIntegrationTests {
 
             test("M2-B01 REGISTER meme requestId et email/displayName mais mot de passe different -> REQUEST_ID_CONFLICT", () -> {
                 try (AllGoServer regServer = startServer(pool, clock, srvCert);
-                     UdpTransport udpReg = new UdpTransport(regServer.udpAddress(), new int[]{2000, 2000, 4000})) {
+                     UdpTransport udpReg = new UdpTransport(regServer.udpAddress(), new int[]{9000, 9000, 9000})) {
                     UUID regId = UUID.randomUUID();
                     String email = "test.b01." + regId.toString().substring(0, 8) + "@allgo-demo.cm";
                     Map<String, Object> payload = Map.of(
@@ -227,7 +227,7 @@ public final class ServerIntegrationTests {
 
         MutableClock bizClock = new MutableClock(Instant.parse("2026-12-05T10:00:00Z"));
         try (AllGoServer server = startServer(pool, bizClock, srvCert)) {
-            try (UdpTransport udp = new UdpTransport(server.udpAddress(), new int[]{2000, 2000, 4000})) {
+            try (UdpTransport udp = new UdpTransport(server.udpAddress(), new int[]{9000, 9000, 9000})) {
                 String tokV1 = login(udp, "voyageur1@allgo-demo.cm");
                 String tokV2 = login(udp, "voyageur2@allgo-demo.cm");
                 String tokV3 = login(udp, "voyageur3@allgo-demo.cm");
@@ -346,7 +346,7 @@ public final class ServerIntegrationTests {
                             ServerConfig.load(new String[0]).getDbUser(),
                             ServerConfig.load(new String[0]).getDbPassword(), 8);
                          AllGoServer restarted = startServer(restartedPool, bizClock, srvCert);
-                         UdpTransport udp2 = new UdpTransport(restarted.udpAddress(), new int[]{2000, 2000, 4000})) {
+                         UdpTransport udp2 = new UdpTransport(restarted.udpAddress(), new int[]{9000, 9000, 9000})) {
                         String tokenAfterRestart = login(udp2, "voyageur4@allgo-demo.cm");
                         String otherTokenAfterRestart = login(udp2, "voyageur5@allgo-demo.cm");
 
@@ -437,10 +437,30 @@ public final class ServerIntegrationTests {
                     String newDepId = (String) createdDep.getBody().get("departureId");
                     check(queryPlacesDispo(pool, newDepId) == 45, "places_dispo doit etre initialise a capacity=45");
 
-                    // ADMIN_UPDATE_DEPART modifie horaire et capacite
+                    // ADMIN_UPDATE_DEPART modifie horaire et capacite quand aucune reservation n'existe
                     Response updDep = sendUdp(udp, Action.ADMIN_UPDATE_DEPART, tokMvan, Map.of(
                             "departureId", newDepId, "time", "07:00:00", "capacity", 50));
                     check(updDep.isOk() && queryPlacesDispo(pool, newDepId) == 50, "ADMIN_UPDATE_DEPART ok");
+
+                    // M2-B02 : depart avec reservation -> modification refusee ; desactivation reste permise
+                    Response bookedUpd = sendUdp(udp, Action.ADMIN_UPDATE_DEPART, tokMvan, Map.of(
+                            "departureId", DEP_4_TARIFS, "date", "2026-12-21", "time", "09:30:00", "capacity", 90));
+                    check(!bookedUpd.isOk() && "BAD_REQUEST".equals(bookedUpd.getBody().get("code")),
+                            "M2-B02 depart reserve ne doit pas etre modifiable, recu: " + bookedUpd.getBody());
+
+                    Response disableBooked = sendUdp(udp, Action.ADMIN_DISABLE_OFFER, tokMvan,
+                            Map.of("offerId", DEP_4_TARIFS));
+                    check(disableBooked.isOk(),
+                            "M2-B02 la desactivation d'un depart reserve doit rester permise: " + disableBooked.getBody());
+                    // Restore DEP_4_TARIFS status for subsequent tests in this run
+                    pool.withConnection(conn -> {
+                        try (PreparedStatement ps = conn.prepareStatement(
+                                "UPDATE depart_programme SET statut = 'OPEN' WHERE id = ?")) {
+                            ps.setObject(1, UUID.fromString(DEP_4_TARIFS));
+                            ps.executeUpdate();
+                        }
+                        return null;
+                    });
 
                     // ADMIN_ASSIGN_MANAGER revoque immediatement la session de l'utilisateur promu
                     Response regTarget = sendUdp(udp, Action.REGISTER, null, Map.of(
@@ -569,7 +589,7 @@ public final class ServerIntegrationTests {
                 "UPDATE agence SET manager_user_id = '33333333-3333-4333-8333-333333333303' WHERE id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d51'",
                 "DELETE FROM users WHERE id::text NOT LIKE '33333333-%'",
                 "DELETE FROM agence WHERE id::text NOT LIKE 'b1c2d3e4-%'",
-                "UPDATE depart_programme SET places_dispo = 20, statut = 'OPEN' WHERE id = 'd3f1c2a4-8b1e-4f6a-9c2d-1e5b7a9c0d31'",
+                "UPDATE depart_programme SET date_depart = '2026-12-10', heure_depart = '07:30:00', capacite_totale = 70, places_dispo = 20, statut = 'OPEN' WHERE id = 'd3f1c2a4-8b1e-4f6a-9c2d-1e5b7a9c0d31'",
                 "UPDATE depart_programme SET places_dispo = 1, statut = 'OPEN' WHERE id = 'd3f1c2a4-8b1e-4f6a-9c2d-1e5b7a9c0d32'"
             };
             for (String sql : cleanups) {
