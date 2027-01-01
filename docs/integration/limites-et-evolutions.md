@@ -1,10 +1,10 @@
 # Limites connues et évolutions — ALL GO CM
 
-**Version 2.5 — 31 décembre 2026.** Remplace la version 2.4 du 31 décembre 2026.
+**Version 2.6 — 1 janvier 2027.** Remplace la version 2.5 du 31 décembre 2026.
 Document D04, périmètre M3. Il décrit l'état **réel** de la base d'intégration
-`feature/integration-mvp` (`5cf6f6b`, PR #44 M1-S1/S2, PR #45 M1-S3, PR #47 M2-B01,
-PR #48 M2-B02, PR #49 M2-B03 et PR #50 M2-B07 fusionnées au 31/12) au
-31 décembre 2026, ce qui est prouvé, ce qui ne l'est pas, et les tâches qui corrigent
+`feature/integration-mvp` (`9d6b23e`, PR #44 M1-S1/S2, PR #45 M1-S3, PR #47 M2-B01,
+PR #48 M2-B02, PR #49 M2-B03, PR #50 M2-B07 et PR #51 M2-B04 fusionnées au 01/01)
+au 1 janvier 2027, ce qui est prouvé, ce qui ne l'est pas, et les tâches qui corrigent
 chaque écart. Il ne remplace pas le contrat
 [`contrat-mobile-backend.md`](contrat-mobile-backend.md) ni le cahier des charges v3.
 
@@ -110,6 +110,16 @@ plus 2 à Douala, 1 à Bafoussam, 1 à Bamenda, 1 à Garoua ; départs `J+1` à 
 renforcés : 4 quartiers Yaoundé distincts, au moins 3 agences Yaoundé → Douala à `J+1`, zéro
 départ `OPEN` passé, 7 jours distincts ; `database/verify.ps1` 13/13 PASS,
 `database/verify.sh` PASS, `server/scripts/test.py` 13/13 PASS). Réserve : aucune.
+
+Corrigés le 1 janvier 2027 par la PR #51 (`9d6b23e`) : M2-B04 (exclusion à l'heure réelle
+des départs passés dans `SEARCH_TRAJETS`, `SEARCH_DEPARTS` et `SEARCH_OFFERS`, avec ou sans
+date ; `SearchHandler` reçoit un `Clock` ; `DepartureRepository` reçoit un `Instant now` ;
+`PgDepartureRepository.appendNotDepartedFilter` compare `date_depart`/`heure_depart` à `now`
+dans le fuseau `Africa/Douala` ; les tests `ServerIntegrationTests` passent de l'horloge figée
+à `Clock.systemUTC()` et aux dates relatives `J-1`/`J+1`/`J+10`/`J+11` ; ajout du test
+`M2-B04` (départ `J-1` absent avec et sans date, fraîcheur du seed ≥ 3 agences Yaoundé → Douala
+à `J+1`) et du test `ALREADY_DEPARTED` avec un départ passé réel ; `server/scripts/test.py`
+15/15 scénarios PASS, `security_guard.py` PASS). Réserve : aucune.
 
 ## 5. Limites de sécurité applicative
 
