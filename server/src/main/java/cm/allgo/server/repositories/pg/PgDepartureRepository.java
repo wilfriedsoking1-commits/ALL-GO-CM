@@ -39,6 +39,7 @@ public final class PgDepartureRepository implements DepartureRepository {
             String originCity,
             String destCity,
             LocalDate date,
+            Instant now,
             UUID afterDepartureId,
             UUID afterTarifId,
             int limitPlusOne) {
@@ -59,6 +60,7 @@ public final class PgDepartureRepository implements DepartureRepository {
         List<Object> params = new ArrayList<>();
         params.add(originCity.trim());
         params.add(destCity.trim());
+        appendNotDepartedFilter(sql, params, now);
         if (date != null) {
             sql.append(" AND d.date_depart = ?");
             params.add(Date.valueOf(date));
@@ -78,6 +80,7 @@ public final class PgDepartureRepository implements DepartureRepository {
     public List<DepartureSearchRow> searchDeparts(
             UUID agencyId,
             LocalDate date,
+            Instant now,
             UUID afterDepartureId,
             UUID afterTarifId,
             int limitPlusOne) {
@@ -96,6 +99,7 @@ public final class PgDepartureRepository implements DepartureRepository {
                         + "WHERE d.agence_id = ? AND d.statut = 'OPEN' AND a.active = true AND d.places_dispo > 0");
         List<Object> params = new ArrayList<>();
         params.add(agencyId);
+        appendNotDepartedFilter(sql, params, now);
         if (date != null) {
             sql.append(" AND d.date_depart = ?");
             params.add(Date.valueOf(date));
@@ -369,6 +373,7 @@ public final class PgDepartureRepository implements DepartureRepository {
             String origin,
             String destination,
             LocalDate date,
+            Instant now,
             UUID agencyId,
             UUID afterDepartureId,
             UUID afterTarifId,
@@ -393,6 +398,7 @@ public final class PgDepartureRepository implements DepartureRepository {
         params.add(origin.trim());
         params.add(destination.trim());
         params.add(Date.valueOf(date));
+        appendNotDepartedFilter(sql, params, now);
         if (agencyId != null) {
             sql.append(" AND d.agence_id = ?");
             params.add(agencyId);
@@ -550,6 +556,16 @@ public final class PgDepartureRepository implements DepartureRepository {
         } catch (SQLException ex) {
             throw new ServiceException(ErrorCode.INTERNAL_ERROR, "Erreur interne du serveur");
         }
+    }
+
+    private void appendNotDepartedFilter(StringBuilder sql, List<Object> params, Instant now) {
+        ZonedDateTime zdt = ZonedDateTime.ofInstant(now, zoneId);
+        Date today = Date.valueOf(zdt.toLocalDate());
+        Time currentTime = Time.valueOf(zdt.toLocalTime());
+        sql.append(" AND (d.date_depart > ? OR (d.date_depart = ? AND d.heure_depart > ?))");
+        params.add(today);
+        params.add(today);
+        params.add(currentTime);
     }
 
     private static boolean hasReservation(java.sql.Connection conn, UUID departureId) throws SQLException {

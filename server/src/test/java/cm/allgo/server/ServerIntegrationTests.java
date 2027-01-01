@@ -104,7 +104,7 @@ public final class ServerIntegrationTests {
     }
 
     private static void runAllTests(DbPool pool) throws Exception {
-        MutableClock clock = new MutableClock(Instant.parse("2026-12-05T10:00:00Z"));
+        MutableClock clock = new MutableClock(Instant.now());
         CertIdentity ca = issueCert(null, "ALLGO Test CA", true, null);
         CertIdentity srvCert = issueCert(ca, "ALLGO Test Server", false, "allgo.test");
 
@@ -228,8 +228,11 @@ public final class ServerIntegrationTests {
             });
         }
 
-        MutableClock bizClock = new MutableClock(Instant.parse("2026-12-05T10:00:00Z"));
-        try (AllGoServer server = startServer(pool, bizClock, srvCert)) {
+        LocalDate jMinus1 = LocalDate.now(DOUALA).minusDays(1);
+        LocalDate j1 = LocalDate.now(DOUALA).plusDays(1);
+        LocalDate j10 = LocalDate.now(DOUALA).plusDays(10);
+        LocalDate j11 = LocalDate.now(DOUALA).plusDays(11);
+        try (AllGoServer server = startServer(pool, Clock.systemUTC(), srvCert)) {
             try (UdpTransport udp = new UdpTransport(server.udpAddress(), new int[]{9000, 9000, 9000})) {
                 String tokV1 = login(udp, "voyageur1@allgo-demo.cm");
                 String tokV2 = login(udp, "voyageur2@allgo-demo.cm");
@@ -241,7 +244,7 @@ public final class ServerIntegrationTests {
 
                 test("T03/B03 SEARCH_TRAJETS, pagination 4 tarifs sur 2 pages (<=1200o), GET_DEPART, SEARCH_AGENCIES et v1", () -> {
                     Response trajets = sendUdp(udp, Action.SEARCH_TRAJETS, null,
-                            Map.of("originCity", "Yaoundé", "destCity", "Douala", "date", "2026-12-10", "limit", 10));
+                            Map.of("originCity", "Yaoundé", "destCity", "Douala", "date", j1.toString(), "limit", 10));
                     check(trajets.isOk(), "SEARCH_TRAJETS ok");
                     List<?> tItems = (List<?>) trajets.getBody().get("items");
                     check(!tItems.isEmpty(), "au moins 1 resultat Yaounde -> Douala");
@@ -253,7 +256,7 @@ public final class ServerIntegrationTests {
                     do {
                         Map<String, Object> p = new java.util.LinkedHashMap<>();
                         p.put("agencyId", AGENCY_MVAN);
-                        p.put("date", "2026-12-10");
+                        p.put("date", j1.toString());
                         p.put("limit", 10);
                         if (cursor != null) p.put("cursor", cursor);
                         Response page = sendUdp(udp, Action.SEARCH_DEPARTS, null, p);
@@ -287,7 +290,7 @@ public final class ServerIntegrationTests {
                     check(!agItems.isEmpty() && agItems.get(0).get("distanceKm") != null, "distanceKm calculee");
 
                     Response offersV1 = sendUdp(udp, Action.SEARCH_OFFERS, null,
-                            Map.of("mode", "BUS", "origin", "Yaoundé", "destination", "Douala", "date", "2026-12-10", "limit", 5));
+                            Map.of("mode", "BUS", "origin", "Yaoundé", "destination", "Douala", "date", j1.toString(), "limit", 5));
                     check(offersV1.isOk() && !((List<?>) offersV1.getBody().get("items")).isEmpty(),
                             "compatibilite v1 SEARCH_OFFERS ok");
                 });
@@ -348,7 +351,7 @@ public final class ServerIntegrationTests {
                             ServerConfig.load(new String[0]).getJdbcUrl(),
                             ServerConfig.load(new String[0]).getDbUser(),
                             ServerConfig.load(new String[0]).getDbPassword(), 8);
-                         AllGoServer restarted = startServer(restartedPool, bizClock, srvCert);
+                         AllGoServer restarted = startServer(restartedPool, Clock.systemUTC(), srvCert);
                          UdpTransport udp2 = new UdpTransport(restarted.udpAddress(), new int[]{9000, 9000, 9000})) {
                         String tokenAfterRestart = login(udp2, "voyageur4@allgo-demo.cm");
                         String otherTokenAfterRestart = login(udp2, "voyageur5@allgo-demo.cm");
@@ -433,7 +436,7 @@ public final class ServerIntegrationTests {
                             "agencyId", AGENCY_MVAN,
                             "trajetId", TRAJET_YDE_DLA,
                             "service", "BUS",
-                            "date", "2026-12-20",
+                            "date", j10.toString(),
                             "time", "06:15:00",
                             "capacity", 45));
                     check(createdDep.isOk(), "ADMIN_CREATE_DEPART ok");
@@ -447,7 +450,7 @@ public final class ServerIntegrationTests {
 
                     // M2-B02 : depart avec reservation -> modification refusee ; desactivation reste permise
                     Response bookedUpd = sendUdp(udp, Action.ADMIN_UPDATE_DEPART, tokMvan, Map.of(
-                            "departureId", DEP_4_TARIFS, "date", "2026-12-21", "time", "09:30:00", "capacity", 90));
+                            "departureId", DEP_4_TARIFS, "date", j11.toString(), "time", "09:30:00", "capacity", 90));
                     check(!bookedUpd.isOk() && "BAD_REQUEST".equals(bookedUpd.getBody().get("code")),
                             "M2-B02 depart reserve ne doit pas etre modifiable, recu: " + bookedUpd.getBody());
 
@@ -508,15 +511,161 @@ public final class ServerIntegrationTests {
                             "compteur d'abandons incremente");
                 });
 
-                test("B04 Depart deja passe refuse en ALREADY_DEPARTED sans decrement", () -> {
-                    int before = queryPlacesDispo(pool, DEP_4_TARIFS);
-                    bizClock.advance(Duration.ofDays(20));
-                    String freshTok = login(udp, "voyageur2@allgo-demo.cm");
-                    Response late = sendUdp(udp, Action.CREATE_BOOKING, freshTok,
-                            Map.of("departureId", DEP_4_TARIFS, "tarifId", TARIF_4_1));
-                    check(!late.isOk() && "ALREADY_DEPARTED".equals(late.getBody().get("code")),
-                            "depart passe doit renvoyer ALREADY_DEPARTED, recu: " + late.getBody());
-                    check(queryPlacesDispo(pool, DEP_4_TARIFS) == before, "aucune place decrementee");
+                test("B04 Depart deja passe refuse en ALREADY_DEPARTED sans decrement (horloge reelle)", () -> {
+                    UUID pastDepId = UUID.randomUUID();
+                    UUID pastTarifId = UUID.randomUUID();
+                    LocalTime sixAm = LocalTime.of(6, 0);
+                    pool.inTransaction(conn -> {
+                        try (PreparedStatement ps = conn.prepareStatement(
+                                "INSERT INTO depart_programme "
+                                        + "(id, agence_id, trajet_id, type_service, date_depart, heure_depart, capacite_totale, places_dispo, statut) "
+                                        + "VALUES (?, ?, ?, 'BUS', ?, ?, 10, 8, 'OPEN')")) {
+                            ps.setObject(1, pastDepId);
+                            ps.setObject(2, UUID.fromString(AGENCY_MVAN));
+                            ps.setObject(3, UUID.fromString(TRAJET_YDE_DLA));
+                            ps.setDate(4, java.sql.Date.valueOf(jMinus1));
+                            ps.setTime(5, java.sql.Time.valueOf(sixAm));
+                            ps.executeUpdate();
+                        }
+                        try (PreparedStatement ps = conn.prepareStatement(
+                                "INSERT INTO tarif (id, depart_id, categorie, prix_xaf) VALUES (?, ?, 'STANDARD', 5000)")) {
+                            ps.setObject(1, pastTarifId);
+                            ps.setObject(2, pastDepId);
+                            ps.executeUpdate();
+                        }
+                        return null;
+                    });
+                    try {
+                        String freshTok = login(udp, "voyageur2@allgo-demo.cm");
+                        Response late = sendUdp(udp, Action.CREATE_BOOKING, freshTok,
+                                Map.of("departureId", pastDepId.toString(), "tarifId", pastTarifId.toString()));
+                        check(!late.isOk() && "ALREADY_DEPARTED".equals(late.getBody().get("code")),
+                                "depart passe doit renvoyer ALREADY_DEPARTED, recu: " + late.getBody());
+                        check(queryPlacesDispo(pool, pastDepId.toString()) == 8, "aucune place decrementee");
+                    } finally {
+                        pool.inTransaction(conn -> {
+                            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM tarif WHERE depart_id = ?")) {
+                                ps.setObject(1, pastDepId);
+                                ps.executeUpdate();
+                            }
+                            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM depart_programme WHERE id = ?")) {
+                                ps.setObject(1, pastDepId);
+                                ps.executeUpdate();
+                            }
+                            return null;
+                        });
+                    }
+                });
+
+                test("M2-B04 Aucun depart passe dans SEARCH_TRAJETS/SEARCH_DEPARTS (J-1 absent, J+1 present, fraicheur seed)", () -> {
+                    // 1. Fraicheur du seed a J+1 : Yaounde -> Douala renvoie >= 3 agences distinctes
+                    Set<String> j1Agencies = new HashSet<>();
+                    String curJ1 = null;
+                    do {
+                        Map<String, Object> req = new java.util.LinkedHashMap<>();
+                        req.put("originCity", "Yaoundé");
+                        req.put("destCity", "Douala");
+                        req.put("date", j1.toString());
+                        req.put("limit", 10);
+                        if (curJ1 != null) req.put("cursor", curJ1);
+                        Response r = sendUdp(udp, Action.SEARCH_TRAJETS, null, req);
+                        check(r.isOk(), "SEARCH_TRAJETS J+1 ok");
+                        @SuppressWarnings("unchecked")
+                        List<Map<String, Object>> items = (List<Map<String, Object>>) r.getBody().get("items");
+                        for (Map<String, Object> row : items) {
+                            j1Agencies.add((String) row.get("agencyId"));
+                        }
+                        curJ1 = (String) r.getBody().get("nextCursor");
+                    } while (curJ1 != null);
+                    check(j1Agencies.size() >= 3,
+                            "fraicheur seed : Yaounde -> Douala J+1 doit renvoyer >= 3 agences, recu " + j1Agencies.size());
+
+                    // 2. Inserer un depart J-1 reste OPEN et verifier qu'il n'apparait ni avec date=J-1 ni sans date
+                    UUID pastOpenDepId = UUID.randomUUID();
+                    UUID pastOpenTarifId = UUID.randomUUID();
+                    pool.inTransaction(conn -> {
+                        try (PreparedStatement ps = conn.prepareStatement(
+                                "INSERT INTO depart_programme "
+                                        + "(id, agence_id, trajet_id, type_service, date_depart, heure_depart, capacite_totale, places_dispo, statut) "
+                                        + "VALUES (?, ?, ?, 'BUS', ?, ?, 20, 15, 'OPEN')")) {
+                            ps.setObject(1, pastOpenDepId);
+                            ps.setObject(2, UUID.fromString(AGENCY_MVAN));
+                            ps.setObject(3, UUID.fromString(TRAJET_YDE_DLA));
+                            ps.setDate(4, java.sql.Date.valueOf(jMinus1));
+                            ps.setTime(5, java.sql.Time.valueOf(LocalTime.of(6, 0)));
+                            ps.executeUpdate();
+                        }
+                        try (PreparedStatement ps = conn.prepareStatement(
+                                "INSERT INTO tarif (id, depart_id, categorie, prix_xaf) VALUES (?, ?, 'STANDARD', 5000)")) {
+                            ps.setObject(1, pastOpenTarifId);
+                            ps.setObject(2, pastOpenDepId);
+                            ps.executeUpdate();
+                        }
+                        return null;
+                    });
+                    try {
+                        Instant threshold = Instant.now().minusSeconds(2);
+                        Response pastTrajets = sendUdp(udp, Action.SEARCH_TRAJETS, null,
+                                Map.of("originCity", "Yaoundé", "destCity", "Douala", "date", jMinus1.toString(), "limit", 10));
+                        check(pastTrajets.isOk() && ((List<?>) pastTrajets.getBody().get("items")).isEmpty(),
+                                "J-1 doit etre absent de SEARCH_TRAJETS avec date=J-1, recu: " + pastTrajets.getBody());
+
+                        Response pastDeparts = sendUdp(udp, Action.SEARCH_DEPARTS, null,
+                                Map.of("agencyId", AGENCY_MVAN, "date", jMinus1.toString(), "limit", 10));
+                        check(pastDeparts.isOk() && ((List<?>) pastDeparts.getBody().get("items")).isEmpty(),
+                                "J-1 doit etre absent de SEARCH_DEPARTS avec date=J-1, recu: " + pastDeparts.getBody());
+
+                        String curT = null;
+                        do {
+                            Map<String, Object> req = new java.util.LinkedHashMap<>();
+                            req.put("originCity", "Yaoundé");
+                            req.put("destCity", "Douala");
+                            req.put("limit", 10);
+                            if (curT != null) req.put("cursor", curT);
+                            Response r = sendUdp(udp, Action.SEARCH_TRAJETS, null, req);
+                            check(r.isOk(), "SEARCH_TRAJETS sans date ok");
+                            @SuppressWarnings("unchecked")
+                            List<Map<String, Object>> items = (List<Map<String, Object>>) r.getBody().get("items");
+                            for (Map<String, Object> row : items) {
+                                check(!pastOpenDepId.toString().equals(row.get("departureId")),
+                                        "depart J-1 OPEN ne doit pas apparaitre dans SEARCH_TRAJETS sans date");
+                                Instant depAt = Instant.parse((String) row.get("departureAt"));
+                                check(depAt.isAfter(threshold), "aucun depart passe sans date: " + row);
+                            }
+                            curT = (String) r.getBody().get("nextCursor");
+                        } while (curT != null);
+
+                        String curD = null;
+                        do {
+                            Map<String, Object> req = new java.util.LinkedHashMap<>();
+                            req.put("agencyId", AGENCY_MVAN);
+                            req.put("limit", 10);
+                            if (curD != null) req.put("cursor", curD);
+                            Response r = sendUdp(udp, Action.SEARCH_DEPARTS, null, req);
+                            check(r.isOk(), "SEARCH_DEPARTS sans date ok");
+                            @SuppressWarnings("unchecked")
+                            List<Map<String, Object>> items = (List<Map<String, Object>>) r.getBody().get("items");
+                            for (Map<String, Object> row : items) {
+                                check(!pastOpenDepId.toString().equals(row.get("departureId")),
+                                        "depart J-1 OPEN ne doit pas apparaitre dans SEARCH_DEPARTS sans date");
+                                Instant depAt = Instant.parse((String) row.get("departureAt"));
+                                check(depAt.isAfter(threshold), "aucun depart passe SEARCH_DEPARTS sans date: " + row);
+                            }
+                            curD = (String) r.getBody().get("nextCursor");
+                        } while (curD != null);
+                    } finally {
+                        pool.inTransaction(conn -> {
+                            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM tarif WHERE depart_id = ?")) {
+                                ps.setObject(1, pastOpenDepId);
+                                ps.executeUpdate();
+                            }
+                            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM depart_programme WHERE id = ?")) {
+                                ps.setObject(1, pastOpenDepId);
+                                ps.executeUpdate();
+                            }
+                            return null;
+                        });
+                    }
                 });
             }
         }
@@ -693,13 +842,18 @@ public final class ServerIntegrationTests {
                 "UPDATE agence SET manager_user_id = '33333333-3333-4333-8333-333333333303' WHERE id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d51'",
                 "DELETE FROM users WHERE id::text NOT LIKE '33333333-%'",
                 "DELETE FROM agence WHERE id::text NOT LIKE 'b1c2d3e4-%'",
-                "UPDATE depart_programme SET date_depart = '2026-12-10', heure_depart = '07:30:00', capacite_totale = 70, places_dispo = 20, statut = 'OPEN' WHERE id = 'd3f1c2a4-8b1e-4f6a-9c2d-1e5b7a9c0d31'",
                 "UPDATE depart_programme SET places_dispo = 1, statut = 'OPEN' WHERE id = 'd3f1c2a4-8b1e-4f6a-9c2d-1e5b7a9c0d32'"
             };
             for (String sql : cleanups) {
                 try (PreparedStatement ps = conn.prepareStatement(sql)) {
                     ps.executeUpdate();
                 }
+            }
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE depart_programme SET date_depart = ?, heure_depart = '07:30:00', "
+                            + "capacite_totale = 70, places_dispo = 20, statut = 'OPEN' WHERE id = 'd3f1c2a4-8b1e-4f6a-9c2d-1e5b7a9c0d31'")) {
+                ps.setDate(1, java.sql.Date.valueOf(LocalDate.now(DOUALA).plusDays(1)));
+                ps.executeUpdate();
             }
             return null;
         });

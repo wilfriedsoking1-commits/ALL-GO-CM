@@ -17,6 +17,7 @@ public interface DepartureRepository {
             String originCity,
             String destCity,
             LocalDate date,
+            Instant now,
             UUID afterDepartureId,
             UUID afterTarifId,
             int limitPlusOne);
@@ -24,6 +25,7 @@ public interface DepartureRepository {
     List<DepartureSearchRow> searchDeparts(
             UUID agencyId,
             LocalDate date,
+            Instant now,
             UUID afterDepartureId,
             UUID afterTarifId,
             int limitPlusOne);
@@ -58,6 +60,7 @@ public interface DepartureRepository {
             String origin,
             String destination,
             LocalDate date,
+            Instant now,
             UUID agencyId,
             UUID afterDepartureId,
             UUID afterTarifId,

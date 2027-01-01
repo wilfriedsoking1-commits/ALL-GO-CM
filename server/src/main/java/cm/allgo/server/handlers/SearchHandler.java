@@ -13,6 +13,7 @@ import cm.allgo.server.model.DomainModels.TariffView;
 import cm.allgo.server.repositories.AgencyRepository;
 import cm.allgo.server.repositories.DepartureRepository;
 import java.io.IOException;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -24,10 +25,16 @@ import java.util.UUID;
 public final class SearchHandler {
     private final AgencyRepository agencies;
     private final DepartureRepository departures;
+    private final Clock clock;
 
     public SearchHandler(AgencyRepository agencies, DepartureRepository departures) {
+        this(agencies, departures, Clock.systemUTC());
+    }
+
+    public SearchHandler(AgencyRepository agencies, DepartureRepository departures, Clock clock) {
         this.agencies = agencies;
         this.departures = departures;
+        this.clock = clock;
     }
 
     public Map<String, Object> searchTrajets(Request req) throws IOException {
@@ -42,6 +49,7 @@ public final class SearchHandler {
                 originCity,
                 destCity,
                 date,
+                clock.instant(),
                 cursor == null ? null : cursor.first(),
                 cursor == null ? null : cursor.second(),
                 limit + 1);
@@ -67,6 +75,7 @@ public final class SearchHandler {
         List<DepartureSearchRow> rows = departures.searchDeparts(
                 agencyId,
                 date,
+                clock.instant(),
                 cursor == null ? null : cursor.first(),
                 cursor == null ? null : cursor.second(),
                 limit + 1);
@@ -157,7 +166,7 @@ public final class SearchHandler {
         int limit = HandlerHelper.limit(p);
 
         List<OfferView> rows = departures.searchOffersV1(
-                mode, origin, destination, date, agencyId,
+                mode, origin, destination, date, clock.instant(), agencyId,
                 cursor == null ? null : cursor.first(),
                 cursor == null ? null : cursor.second(),
                 limit + 1);

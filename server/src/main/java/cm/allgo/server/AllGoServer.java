@@ -59,7 +59,7 @@ public final class AllGoServer implements AutoCloseable {
         LoginService loginService = new LoginService(users, sessions);
         SessionResolver resolver = new SessionResolver(sessions);
         AuthHandler auth = new AuthHandler(users, sessions, loginService, clock);
-        SearchHandler search = new SearchHandler(agencies, departures);
+        SearchHandler search = new SearchHandler(agencies, departures, clock);
         BookingHandler booking = new BookingHandler(bookings, clock);
         AdminHandler admin = new AdminHandler(agencies, departures, bookings, users, sessions);
 
