@@ -770,6 +770,91 @@ public final class ServerIntegrationTests {
                 }
             });
         }
+
+        try (AllGoServer b05Server = startServer(pool, Clock.systemUTC(), srvCert);
+             UdpTransport udpB05 = new UdpTransport(b05Server.udpAddress(), new int[]{9000, 9000, 9000})) {
+            test("M2-B05 Un seul manager actif par agence et revocation de l'ancien manager", () -> {
+                resetTestFixtures(pool);
+                String adminTok = login(udpB05, "admin1@allgo-demo.cm");
+                String oldMvanTok = login(udpB05, "manager.mvan@allgo-demo.cm");
+
+                Response reg = sendUdp(udpB05, Action.REGISTER, null, Map.of(
+                        "email", "b05.manager@allgo-demo.cm",
+                        "password", "SuperSecure#2026",
+                        "displayName", "Manager B05 Test"));
+                check(reg.isOk(), "REGISTER b05.manager ok");
+                String newMgrId = (String) reg.getBody().get("userId");
+
+                Response assignMvan = sendUdp(udpB05, Action.ADMIN_ASSIGN_MANAGER, adminTok,
+                        Map.of("userId", newMgrId, "agencyId", AGENCY_MVAN));
+                check(assignMvan.isOk(), "M2-B05 assignation Mvan ok");
+
+                // L'ancien manager perd sa session active et recoit FORBIDDEN meme apres reconnexion
+                Response oldSess = sendUdp(udpB05, Action.LIST_DEPARTS, oldMvanTok, Map.of("agencyId", AGENCY_MVAN));
+                check(!oldSess.isOk() && "UNAUTHENTICATED".equals(oldSess.getBody().get("code")),
+                        "M2-B05 session de l'ancien manager doit etre revoquee, recu: " + oldSess.getBody());
+
+                String oldMvanRelogin = login(udpB05, "manager.mvan@allgo-demo.cm");
+                Response oldMvanForbidden = sendUdp(udpB05, Action.LIST_DEPARTS, oldMvanRelogin,
+                        Map.of("agencyId", AGENCY_MVAN));
+                check(!oldMvanForbidden.isOk() && "FORBIDDEN".equals(oldMvanForbidden.getBody().get("code")),
+                        "M2-B05 ancien manager doit recevoir FORBIDDEN, recu: " + oldMvanForbidden.getBody());
+
+                int mvanCount = pool.withConnection(conn -> {
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "SELECT COUNT(*) FROM users WHERE agency_id = ? AND role = 'AGENCY_MANAGER'")) {
+                        ps.setObject(1, UUID.fromString(AGENCY_MVAN));
+                        try (ResultSet rs = ps.executeQuery()) {
+                            rs.next();
+                            return rs.getInt(1);
+                        }
+                    }
+                });
+                check(mvanCount == 1, "M2-B05 doit garder 1 seul manager actif sur Mvan, recu: " + mvanCount);
+
+                // Reaffectation du meme manager vers Akwa : Mvan n'a plus de manager_user_id et Akwa revoque l'ancien
+                Response moveToAkwa = sendUdp(udpB05, Action.ADMIN_ASSIGN_MANAGER, adminTok,
+                        Map.of("userId", newMgrId, "agencyId", AGENCY_AKWA));
+                check(moveToAkwa.isOk(), "M2-B05 reaffectation vers Akwa ok");
+
+                String movedTok = loginWithPass(udpB05, "b05.manager@allgo-demo.cm", "SuperSecure#2026");
+                Response oldAgencyAccess = sendUdp(udpB05, Action.LIST_DEPARTS, movedTok,
+                        Map.of("agencyId", AGENCY_MVAN));
+                check(!oldAgencyAccess.isOk() && "FORBIDDEN".equals(oldAgencyAccess.getBody().get("code")),
+                        "M2-B05 manager deplace doit recevoir FORBIDDEN sur ancienne agence, recu: " + oldAgencyAccess.getBody());
+                Response newAgencyAccess = sendUdp(udpB05, Action.LIST_DEPARTS, movedTok,
+                        Map.of("agencyId", AGENCY_AKWA));
+                check(newAgencyAccess.isOk(), "M2-B05 manager deplace doit gerer Akwa");
+
+                String oldAkwaRelogin = login(udpB05, "manager.akwa@allgo-demo.cm");
+                Response oldAkwaForbidden = sendUdp(udpB05, Action.LIST_DEPARTS, oldAkwaRelogin,
+                        Map.of("agencyId", AGENCY_AKWA));
+                check(!oldAkwaForbidden.isOk() && "FORBIDDEN".equals(oldAkwaForbidden.getBody().get("code")),
+                        "M2-B05 ancien manager Akwa doit recevoir FORBIDDEN, recu: " + oldAkwaForbidden.getBody());
+
+                boolean validInDb = pool.withConnection(conn -> {
+                    boolean mvanCleared;
+                    try (PreparedStatement ps = conn.prepareStatement("SELECT manager_user_id FROM agence WHERE id = ?")) {
+                        ps.setObject(1, UUID.fromString(AGENCY_MVAN));
+                        try (ResultSet rs = ps.executeQuery()) {
+                            rs.next();
+                            mvanCleared = rs.getObject(1) == null;
+                        }
+                    }
+                    int akwaCount;
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "SELECT COUNT(*) FROM users WHERE agency_id = ? AND role = 'AGENCY_MANAGER'")) {
+                        ps.setObject(1, UUID.fromString(AGENCY_AKWA));
+                        try (ResultSet rs = ps.executeQuery()) {
+                            rs.next();
+                            akwaCount = rs.getInt(1);
+                        }
+                    }
+                    return mvanCleared && akwaCount == 1;
+                });
+                check(validInDb, "M2-B05 lien manager_user_id nettoye et 1 seul manager actif sur Akwa");
+            });
+        }
     }
 
     private static AllGoServer startServer(DbPool pool, Clock clock, CertIdentity srvCert) throws Exception {
@@ -839,7 +924,13 @@ public final class ServerIntegrationTests {
                 "DELETE FROM registration_requests",
                 "DELETE FROM tarif WHERE depart_id::text NOT LIKE 'd3f1c2a4-%'",
                 "DELETE FROM depart_programme WHERE id::text NOT LIKE 'd3f1c2a4-%'",
+                "UPDATE agence SET manager_user_id = NULL WHERE id::text LIKE 'b1c2d3e4-%'",
+                "UPDATE users SET role = 'AGENCY_MANAGER', agency_id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d51' WHERE id = '33333333-3333-4333-8333-333333333303'",
+                "UPDATE users SET role = 'AGENCY_MANAGER', agency_id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d52' WHERE id = '33333333-3333-4333-8333-333333333304'",
+                "UPDATE users SET role = 'AGENCY_MANAGER', agency_id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d53' WHERE id = '33333333-3333-4333-8333-333333333305'",
                 "UPDATE agence SET manager_user_id = '33333333-3333-4333-8333-333333333303' WHERE id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d51'",
+                "UPDATE agence SET manager_user_id = '33333333-3333-4333-8333-333333333304' WHERE id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d52'",
+                "UPDATE agence SET manager_user_id = '33333333-3333-4333-8333-333333333305' WHERE id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d53'",
                 "DELETE FROM users WHERE id::text NOT LIKE '33333333-%'",
                 "DELETE FROM agence WHERE id::text NOT LIKE 'b1c2d3e4-%'",
                 "UPDATE depart_programme SET places_dispo = 1, statut = 'OPEN' WHERE id = 'd3f1c2a4-8b1e-4f6a-9c2d-1e5b7a9c0d32'"

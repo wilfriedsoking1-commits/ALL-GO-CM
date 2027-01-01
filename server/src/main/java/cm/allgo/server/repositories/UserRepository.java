@@ -2,6 +2,7 @@ package cm.allgo.server.repositories;
 
 import cm.allgo.security.LoginService;
 import cm.allgo.server.model.DomainModels.UserAccount;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,7 +26,7 @@ public interface UserRepository extends LoginService.AccountRepository {
             String displayName,
             RegistrationCrypto crypto);
 
-    void assignAgencyManager(UUID userId, UUID agencyId);
+    List<UUID> assignAgencyManager(UUID userId, UUID agencyId);
 
     void setUserEnabled(UUID userId, boolean enabled);
 

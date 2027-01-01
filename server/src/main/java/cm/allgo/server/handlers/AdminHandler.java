@@ -150,8 +150,11 @@ public final class AdminHandler {
         Map<String, Object> p = req.getPayload();
         UUID userId = HandlerHelper.parseUuid(HandlerHelper.str(p, "userId"), "Utilisateur introuvable");
         UUID agencyId = HandlerHelper.parseUuid(HandlerHelper.str(p, "agencyId"), "Agence introuvable");
-        users.assignAgencyManager(userId, agencyId);
-        // Obligation securite : invalider toute session active apres changement de role/agence
+        List<UUID> revokedManagers = users.assignAgencyManager(userId, agencyId);
+        // Obligation securite : invalider toute session active du nouveau et de l'ancien manager
+        for (UUID revokedId : revokedManagers) {
+            sessions.revokeUser(revokedId.toString());
+        }
         sessions.revokeUser(userId.toString());
         return Map.of(
                 "userId", userId.toString(),

@@ -9,7 +9,11 @@ import cm.allgo.server.repositories.UserRepository;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /** Implementation PostgreSQL JDBC de UserRepository. */
@@ -154,13 +158,16 @@ public final class PgUserRepository implements UserRepository {
     }
 
     @Override
-    public void assignAgencyManager(UUID userId, UUID agencyId) {
+    public List<UUID> assignAgencyManager(UUID userId, UUID agencyId) {
         try {
-            pool.inTransaction(conn -> {
-                try (PreparedStatement ps = conn.prepareStatement("SELECT id FROM agence WHERE id = ? FOR UPDATE")) {
+            return pool.inTransaction(conn -> {
+                UUID previousLinkedManager;
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT manager_user_id FROM agence WHERE id = ? FOR UPDATE")) {
                     ps.setObject(1, agencyId);
                     try (ResultSet rs = ps.executeQuery()) {
                         if (!rs.next()) throw new ServiceException(ErrorCode.NOT_FOUND, "Agence introuvable");
+                        previousLinkedManager = (UUID) rs.getObject("manager_user_id");
                     }
                 }
                 try (PreparedStatement ps = conn.prepareStatement("SELECT id FROM users WHERE id = ? FOR UPDATE")) {
@@ -169,6 +176,43 @@ public final class PgUserRepository implements UserRepository {
                         if (!rs.next()) throw new ServiceException(ErrorCode.NOT_FOUND, "Utilisateur introuvable");
                     }
                 }
+
+                Set<UUID> revoked = new LinkedHashSet<>();
+                if (previousLinkedManager != null && !previousLinkedManager.equals(userId)) {
+                    revoked.add(previousLinkedManager);
+                }
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT id FROM users WHERE agency_id = ? AND role = 'AGENCY_MANAGER' AND id <> ? FOR UPDATE")) {
+                    ps.setObject(1, agencyId);
+                    ps.setObject(2, userId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            revoked.add((UUID) rs.getObject("id"));
+                        }
+                    }
+                }
+
+                for (UUID oldManagerId : revoked) {
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "UPDATE agence SET manager_user_id = NULL WHERE manager_user_id = ?")) {
+                        ps.setObject(1, oldManagerId);
+                        ps.executeUpdate();
+                    }
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "UPDATE users SET role = 'TRAVELER', agency_id = NULL WHERE id = ? AND role = 'AGENCY_MANAGER'")) {
+                        ps.setObject(1, oldManagerId);
+                        ps.executeUpdate();
+                    }
+                }
+
+                // Detacher toute ancienne agence geree par le manager promu afin de garantir 1 seul agency_id actif
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE agence SET manager_user_id = NULL WHERE manager_user_id = ? AND id <> ?")) {
+                    ps.setObject(1, userId);
+                    ps.setObject(2, agencyId);
+                    ps.executeUpdate();
+                }
+
                 try (PreparedStatement ps = conn.prepareStatement(
                         "UPDATE users SET role = 'AGENCY_MANAGER', agency_id = ? WHERE id = ?")) {
                     ps.setObject(1, agencyId);
@@ -181,7 +225,7 @@ public final class PgUserRepository implements UserRepository {
                     ps.setObject(2, agencyId);
                     ps.executeUpdate();
                 }
-                return null;
+                return new ArrayList<>(revoked);
             });
         } catch (ServiceException ex) {
             throw ex;
