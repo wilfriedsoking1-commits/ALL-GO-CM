@@ -13,18 +13,20 @@ import java.util.ArrayList;
 import java.util.List;
 
 import cm.allgo.R;
+import cm.allgo.model.BookingReceipt;
+import cm.allgo.network.BookingMapper;
 
-/** Génère le reçu PDF localement, sans dépendance externe. */
+/** Génère le « Reçu de réservation » PDF depuis le reçu du serveur (M1-S5). */
 public final class ReceiptPdfGenerator {
 
     private ReceiptPdfGenerator() { }
 
-    public static File generate(Context context, BookingRecord record) throws IOException {
+    public static File generate(Context context, BookingReceipt receipt) throws IOException {
         File dir = new File(context.getCacheDir(), "receipts");
         if (!dir.exists() && !dir.mkdirs()) {
             throw new IOException("Dossier de reçu indisponible");
         }
-        String safeId = record.getBookingId().replaceAll("[^A-Za-z0-9_-]", "_");
+        String safeId = receipt.getReference().replaceAll("[^A-Za-z0-9_-]", "_");
         File file = new File(dir, safeId + ".pdf");
 
         PdfDocument document = new PdfDocument();
@@ -44,19 +46,28 @@ public final class ReceiptPdfGenerator {
             body.setColor(Color.BLACK);
             body.setTextSize(13);
 
+            String[] parts = BookingMapper.splitDepartureAt(receipt.getDepartureAt());
             List<String> lines = new ArrayList<>();
-            lines.add(context.getString(record.isRemote()
-                    ? R.string.receipt_source_server
-                    : R.string.booking_notice));
+            lines.add(context.getString(R.string.receipt_source_server));
+            lines.add(context.getString(R.string.receipt_not_unpaid));
             lines.add("");
-            lines.add(context.getString(R.string.confirmation_ref, record.getDisplayReference()));
-            lines.add(context.getString(R.string.confirmation_request_id, record.getRequestId()));
-            lines.add(context.getString(R.string.detail_agency, record.getAgency()));
-            lines.add(context.getString(R.string.detail_route, record.getFrom(), record.getTo()));
-            lines.add(context.getString(R.string.detail_date, record.getDate()));
-            lines.add(context.getString(R.string.detail_time, record.getTime()));
-            lines.add(context.getString(R.string.detail_price, record.getPriceXaf()));
-            lines.add(context.getString(R.string.detail_seats, record.getSeats()));
+            lines.add(context.getString(R.string.confirmation_ref, receipt.getReference()));
+            lines.add(context.getString(R.string.receipt_passenger, receipt.getPassengerDisplayName()));
+            lines.add(context.getString(R.string.detail_agency, receipt.getAgencyName()));
+            lines.add(context.getString(R.string.receipt_operator, receipt.getOperator()));
+            lines.add(context.getString(R.string.detail_route,
+                    receipt.getOrigin(), receipt.getDestination()));
+            if (!parts[0].isEmpty()) {
+                lines.add(context.getString(R.string.detail_date, parts[0]));
+            }
+            if (!parts[1].isEmpty()) {
+                lines.add(context.getString(R.string.detail_time, parts[1]));
+            }
+            lines.add(context.getString(R.string.receipt_category, receipt.getCategory()));
+            lines.add(context.getString(R.string.detail_price, receipt.getPriceXaf()));
+            lines.add(context.getString(R.string.receipt_status, receipt.getStatus()));
+            lines.add(context.getString(R.string.receipt_payment_state, receipt.getPaymentState()));
+            lines.add(context.getString(R.string.receipt_issued_at, receipt.getIssuedAt()));
 
             float y = 110;
             for (String line : lines) {

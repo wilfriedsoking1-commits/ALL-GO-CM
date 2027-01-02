@@ -238,4 +238,18 @@
     <string name="agency_summary">%1$d départ(s) · %2$d tarif(s)</string>
     <string name="compare_summary">%1$d départ(s) · %2$d agence(s) · %3$d tarif(s)</string>
     <string name="tariff_category_unspecified">Catégorie non précisée</string>
+
+    <!-- M1-S5 : historique et reçu serveur -->
+    <string name="receipt_not_unpaid">Non payé — à régler à l\'agence</string>
+    <string name="receipt_passenger">Voyageur : %1$s</string>
+    <string name="receipt_operator">Opérateur : %1$s</string>
+    <string name="receipt_category">Catégorie : %1$s</string>
+    <string name="receipt_status">Statut : %1$s</string>
+    <string name="receipt_payment_state">État du paiement : %1$s</string>
+    <string name="receipt_issued_at">Émis le : %1$s</string>
+    <string name="my_bookings_login_required">Connecte-toi pour retrouver tes réservations sur le serveur.</string>
+    <string name="my_bookings_loading">Chargement de l\'historique serveur…</string>
+    <string name="my_bookings_error">Historique indisponible : %1$s</string>
+    <string name="ticket_loading">Chargement du reçu serveur…</string>
+    <string name="ticket_error">Reçu indisponible : %1$s</string>
 </resources>
