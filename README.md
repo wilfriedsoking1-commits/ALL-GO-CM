@@ -4,23 +4,24 @@ Application mobile Android de recherche et réservation de transport interurbain
 Projet académique réalisé à trois : mobile Android Java/XML, serveur Java et PostgreSQL,
 communication mobile–serveur en UDP (DTLS prévu pour les échanges authentifiés).
 
-**État au 2 janvier 2027 — base d'intégration `feature/integration-mvp` (`ceb03a7`).**
+**État au 2 janvier 2027 — base d'intégration `feature/integration-mvp` (`dcec58f`).**
 Le serveur métier PostgreSQL, le socle UDP/JSON/DTLS et le mobile réel (connexion,
 inscription, réservation, annulation, historique local, administration partielle) existent
 dans la même branche. M1-S1 (jeton chiffré), M1-S2 (plus d'IP par défaut), M1-S3
-(agences lues depuis le serveur via `SEARCH_AGENCIES`/`GET_AGENCY`), M2-B01
-(`REGISTER` : empreinte d'idempotence avec le hash du mot de passe), M2-B02
-(`updateDepart` refuse la modification d'un départ déjà réservé), M2-B03
-(annulation refusée après l'heure du départ), M2-B04 (exclusion des départs passés de
-la recherche à l'heure réelle), M2-B05 (révocation de l'ancien manager dans une même
-transaction et révocation des sessions actives), M2-B06 (`ADMIN_UPDATE_AGENCY` réservé à
-`PLATFORM_ADMIN`), M2-B07 (seed dynamique avec 4 agences `_DEMO` à Yaoundé, départs
-`J+1` à `J+7`) et M2-B08 (migration 007 : unicité du manager par agence et d'agence par
-manager) sont fusionnés.
-Reste : `GET_DEPART` pour le détail des tarifs (M1-S4), historique et reçu serveur
-(M1-S5/M1-S6), administration v2 (M1-S7), client DTLS Android (M3-DTLS/M1-S8),
-et la documentation finale serveur/base (M2-B09). Aucun client DTLS Android n'existe.
-Ces écarts sont suivis par les tâches M1-S4 à M1-S9 et M2-B09 de la feuille de route
+(agences lues depuis le serveur via `SEARCH_AGENCIES`/`GET_AGENCY`), M1-S4 (détail
+agence, départs et tarifs via `GET_AGENCY`/`SEARCH_DEPARTS`/`GET_DEPART`, comparatif
+agence/heure/catégorie/prix XAF/places), M2-B01 (`REGISTER` : empreinte d'idempotence
+avec le hash du mot de passe), M2-B02 (`updateDepart` refuse la modification d'un départ
+déjà réservé), M2-B03 (annulation refusée après l'heure du départ), M2-B04 (exclusion
+des départs passés de la recherche à l'heure réelle), M2-B05 (révocation de l'ancien
+manager dans une même transaction et révocation des sessions actives), M2-B06
+(`ADMIN_UPDATE_AGENCY` réservé à `PLATFORM_ADMIN`), M2-B07 (seed dynamique avec 4
+agences `_DEMO` à Yaoundé, départs `J+1` à `J+7`) et M2-B08 (migration 007 : unicité
+du manager par agence et d'agence par manager) sont fusionnés.
+Reste : historique et reçu serveur (M1-S5/M1-S6), administration v2 (M1-S7), client
+DTLS Android (M3-DTLS/M1-S8), APK final (M1-S9), et la documentation finale
+serveur/base (M2-B09). Aucun client DTLS Android n'existe.
+Ces écarts sont suivis par les tâches M1-S5 à M1-S9 et M2-B09 de la feuille de route
 du 29 décembre 2026.
 
 ## Équipe et périmètre
