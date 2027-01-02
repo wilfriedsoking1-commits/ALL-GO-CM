@@ -226,4 +226,16 @@
     <string name="agency_search_error">Recherche impossible : %1$s</string>
     <string name="agency_location_rationale">La position est envoyée au serveur pour classer les agences par distance.</string>
     <string name="agency_results_count">%1$d agence(s) trouvée(s)</string>
+
+    <!-- M1-S4 : fiche agence, départs et tarifs -->
+    <string name="agency_detail_eyebrow">FICHE AGENCE</string>
+    <string name="agency_detail_title">Départs et tarifs</string>
+    <string name="agency_detail_notice">Départs et tarifs du serveur ALL GO CM</string>
+    <string name="agency_detail_loading">Chargement de la fiche et des départs…</string>
+    <string name="agency_detail_load_error">Impossible de charger la fiche agence : %1$s</string>
+    <string name="agency_detail_missing_host">Configure le serveur depuis l’accueil.</string>
+    <string name="agency_departures_empty">Aucun départ disponible pour cette agence</string>
+    <string name="agency_summary">%1$d départ(s) · %2$d tarif(s)</string>
+    <string name="compare_summary">%1$d départ(s) · %2$d agence(s) · %3$d tarif(s)</string>
+    <string name="tariff_category_unspecified">Catégorie non précisée</string>
 </resources>

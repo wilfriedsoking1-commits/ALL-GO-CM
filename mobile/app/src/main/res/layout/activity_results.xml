@@ -42,6 +42,14 @@
             android:text="@string/demo_notice"
             android:textAppearance="@style/TextAppearance.ALLGO.Notice" />
 
+        <TextView
+            android:id="@+id/textCompareSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textAppearance="@style/TextAppearance.ALLGO.Caption"
+            android:visibility="gone" />
+
         <ProgressBar
             android:id="@+id/progressLoading"
             style="?android:attr/progressBarStyleSmall"
@@ -113,16 +121,5 @@
         android:paddingStart="@dimen/screen_padding"
         android:paddingTop="12dp"
         android:paddingEnd="@dimen/screen_padding"
-        android:paddingBottom="8dp" />
-
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnLoadMore"
-        style="@style/Widget.ALLGO.Button.Outlined"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/screen_padding"
-        android:layout_marginEnd="@dimen/screen_padding"
-        android:layout_marginBottom="20dp"
-        android:text="@string/btn_load_more"
-        android:visibility="gone" />
+        android:paddingBottom="16dp" />
 </LinearLayout>
