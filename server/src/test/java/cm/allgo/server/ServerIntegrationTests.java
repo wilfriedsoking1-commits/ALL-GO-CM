@@ -893,6 +893,26 @@ public final class ServerIntegrationTests {
                 check(adminUpdate.isOk(),
                         "M2-B06 PLATFORM_ADMIN ADMIN_UPDATE_AGENCY doit reussir, recu: " + adminUpdate.getBody());
             });
+
+            test("M2-B08 Contrainte unique PostgreSQL 007 refuse un second manager sur la meme agence", () -> {
+                resetTestFixtures(pool);
+                boolean uniqueViolationCaught = pool.inTransaction(conn -> {
+                    var sp = conn.setSavepoint("sp_b08_uq");
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "UPDATE users SET role = 'AGENCY_MANAGER', agency_id = ? WHERE id = ?")) {
+                        ps.setObject(1, UUID.fromString(AGENCY_MVAN));
+                        ps.setObject(2, UUID.fromString("33333333-3333-4333-8333-333333333306"));
+                        ps.executeUpdate();
+                        conn.rollback(sp);
+                        return false;
+                    } catch (SQLException ex) {
+                        conn.rollback(sp);
+                        return "23505".equals(ex.getSQLState());
+                    }
+                });
+                check(uniqueViolationCaught,
+                        "M2-B08 l'index unique uq_users_one_manager_per_agency doit rejeter un 2e manager (23505)");
+            });
         }
     }
 
