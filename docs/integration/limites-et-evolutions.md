@@ -1,12 +1,13 @@
 # Limites connues et évolutions — ALL GO CM
 
-**Version 2.7 — 1 janvier 2027.** Remplace la version 2.6 du 1 janvier 2027.
+**Version 2.9 — 2 janvier 2027.** Remplace la version 2.8 du 2 janvier 2027.
 Document D04, périmètre M3. Il décrit l'état **réel** de la base d'intégration
-`feature/integration-mvp` (`29db931`, PR #44 M1-S1/S2, PR #45 M1-S3, PR #47 M2-B01,
-PR #48 M2-B02, PR #49 M2-B03, PR #50 M2-B07, PR #51 M2-B04 et PR #52 M2-B05
-fusionnées au 01/01) au 1 janvier 2027, ce qui est prouvé, ce qui ne l'est pas, et les
-tâches qui corrigent chaque écart. Il ne remplace pas le contrat
-[`contrat-mobile-backend.md`](contrat-mobile-backend.md) ni le cahier des charges v3.
+`feature/integration-mvp` (`dcec58f`, PR #44 M1-S1/S2, PR #45 M1-S3, PR #47 M2-B01,
+PR #48 M2-B02, PR #49 M2-B03, PR #50 M2-B07, PR #51 M2-B04, PR #52 M2-B05,
+PR #53 M2-B06, M2-B08 et PR #54 M1-S4 fusionnées au 02/01) au 2 janvier 2027,
+ce qui est prouvé, ce qui ne l'est pas, et les tâches qui corrigent chaque écart.
+Il ne remplace pas le contrat [`contrat-mobile-backend.md`](contrat-mobile-backend.md)
+ni le cahier des charges v3.
 
 ## 1. Ce qui est prouvé au 29 décembre 2026
 
@@ -58,8 +59,6 @@ l'amplification et l'allocation, il ne protège pas contre un déni de service v
 | Écart constaté dans le code intégré | Effet | Tâche qui corrige |
 |---|---|---|
 | La recherche renvoie des départs passés | Résultats inutilisables, tests serveur qui figent l'horloge (R4) | M2-B04 |
-| `ADMIN_UPDATE_AGENCY` accepte un `AGENCY_MANAGER` | Un manager modifie sa propre agence (R6, décision C6) | M2-B06 |
-| Mobile non branché sur `GET_DEPART` (détail d'un départ) | Tarifs d'un départ non lus sur le serveur depuis le détail | M1-S4 |
 | Mobile non branché sur `LIST_MY_BOOKINGS`, `GET_BOOKING_RECEIPT`, `GET_REQUEST_STATUS` | Historique/billet encore locaux, reçu PDF non issu du serveur | M1-S5, M1-S6 |
 | Écran Administration appelle encore `ADMIN_DISABLE_OFFER` (v1) | Action hors contrat MVP agences | M1-S7 |
 | Aucun client DTLS Android | Échanges authentifiés en UDP clair | M3-DTLS, M1-S8 |
@@ -130,6 +129,37 @@ requis dans `AccessPolicy` ; test `M2-B05` ajouté dans `ServerIntegrationTests`
 reçoit `FORBIDDEN` après réassignation, manager déplacé perd l'accès à l'ancienne agence et
 gère la nouvelle, lien `manager_user_id` nettoyé, 1 seul manager actif par agence) ;
 `server/scripts/test.py` 16/16 scénarios PASS, `security_guard.py` PASS). Réserve : aucune.
+
+Corrigés le 2 janvier 2027 par la PR #53 (`56b866e`) : M2-B06 (`AdminHandler.updateAgency`
+n'autorise désormais que `PLATFORM_ADMIN` via `AccessPolicy.canManageAgenciesAndRoles` ; un
+`AGENCY_MANAGER` reçoit `FORBIDDEN` même sur sa propre agence ; le payload est lu après la
+vérification des droits ; test `M2-B06` ajouté dans `ServerIntegrationTests` (manager sur sa
+propre agence → `FORBIDDEN`, manager sur autre agence → `FORBIDDEN`, admin global → succès) ;
+une ligne de reset `UPDATE agence SET district = 'Mvan'` ajoutée au cleanup des tests ;
+`server/scripts/test.py` 17/17 scénarios PASS, `security_guard.py` PASS). Réserve : aucune.
+
+Corrigés le 2 janvier 2027 par M2-B08 (`6400448`) : migration `007_unique_agency_manager.sql`
+ajoutée (index uniques partiels `uq_users_one_manager_per_agency` sur `users(agency_id)`
+filtré sur `role = 'AGENCY_MANAGER'` et `agency_id IS NOT NULL`, et `uq_agence_unique_manager_user`
+sur `agence(manager_user_id)` filtré sur `manager_user_id IS NOT NULL`) ; la migration
+`006_reservation_pending.sql` est conservée intacte ; `database/README.md` mis à jour ; le
+cleanup des tests `ServerIntegrationTests` est réordonné pour respecter la contrainte unique
+(suppression des agences et utilisateurs de test avant les mises à jour) ; migrations + seed
+vérifiés sur 2 passes sans erreur (`verify.ps1` PASS), `server/scripts/test.py` 16/16
+scénarios PASS sous contrainte unique, `security_guard.py` PASS). Réserve : aucune.
+
+Corrigés le 2 janvier 2027 par la PR #54 (`84f0f8f`) : M1-S4 (`AgencyDetailActivity`
+affiche le détail d'une agence via `GET_AGENCY` + `SEARCH_DEPARTS` ; `DepartureLoader`
+charge les départs par agence avec pagination par curseur ; `DepartureMapper` groupe les
+tarifs par `departureId` (`DepartureGroup`, `DepartureDetail`) ; `DepartureListAdapter`
+affiche le comparatif agence/heure/catégorie/prix XAF/places ; `NearbyAgenciesActivity`
+lance le détail au clic ; `ResultsActivity` refactorisé pour utiliser les nouveaux modèles ;
+`ApiClient` étendu avec `GET_DEPART` et `SEARCH_DEPARTS` ; 2 tests unitaires
+(`DepartureMapperTest`, `OfferMapperTest`) ; preuves réelles : `assembleDebug` +
+`testDebugUnitTest` BUILD SUCCESSFUL (21 tests, 0 échec) ; `security_guard.py` PASS ;
+CI GitHub 9/9 verts ; preuve UDP contre le serveur local : 5 départs de 4 agences,
+tarifs complets via `GET_DEPART`). Réserve : aucune capture UI réelle (téléphone non
+accessible en ADB, émulateur ne démarre pas par manque de RAM).
 
 ## 5. Limites de sécurité applicative
 

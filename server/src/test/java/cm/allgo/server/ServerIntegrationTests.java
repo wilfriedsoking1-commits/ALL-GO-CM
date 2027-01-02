@@ -855,6 +855,45 @@ public final class ServerIntegrationTests {
                 check(validInDb, "M2-B05 lien manager_user_id nettoye et 1 seul manager actif sur Akwa");
             });
         }
+
+        try (AllGoServer b06Server = startServer(pool, Clock.systemUTC(), srvCert);
+             UdpTransport udpB06 = new UdpTransport(b06Server.udpAddress(), new int[]{9000, 9000, 9000})) {
+            test("M2-B06 ADMIN_UPDATE_AGENCY reserve a PLATFORM_ADMIN (FORBIDDEN pour AGENCY_MANAGER)", () -> {
+                resetTestFixtures(pool);
+                String adminTok = login(udpB06, "admin1@allgo-demo.cm");
+                String mvanMgrTok = login(udpB06, "manager.mvan@allgo-demo.cm");
+
+                Response created = sendUdp(udpB06, Action.ADMIN_CREATE_AGENCY, adminTok, Map.of(
+                        "name", "Agence B06 Test _DEMO",
+                        "service", "BUS",
+                        "city", "Yaoundé",
+                        "district", "Bastos",
+                        "address", "Rue B06 _DEMO",
+                        "latitude", 3.8900,
+                        "longitude", 11.5100));
+                check(created.isOk(), "creation agence B06 ok: " + created.getBody());
+                String tempAgencyId = (String) created.getBody().get("agencyId");
+
+                Response mgrSelfUpdate = sendUdp(udpB06, Action.ADMIN_UPDATE_AGENCY, mvanMgrTok, Map.of(
+                        "agencyId", AGENCY_MVAN,
+                        "district", "Mvan-Modifie"));
+                check(!mgrSelfUpdate.isOk() && "FORBIDDEN".equals(mgrSelfUpdate.getBody().get("code")),
+                        "M2-B06 AGENCY_MANAGER meme sur sa propre agence doit recevoir FORBIDDEN, recu: " + mgrSelfUpdate.getBody());
+
+                Response mgrOtherUpdate = sendUdp(udpB06, Action.ADMIN_UPDATE_AGENCY, mvanMgrTok, Map.of(
+                        "agencyId", tempAgencyId,
+                        "district", "Bastos-Modifie"));
+                check(!mgrOtherUpdate.isOk() && "FORBIDDEN".equals(mgrOtherUpdate.getBody().get("code")),
+                        "M2-B06 AGENCY_MANAGER sur autre agence doit recevoir FORBIDDEN, recu: " + mgrOtherUpdate.getBody());
+
+                Response adminUpdate = sendUdp(udpB06, Action.ADMIN_UPDATE_AGENCY, adminTok, Map.of(
+                        "agencyId", tempAgencyId,
+                        "name", "Agence B06 Maj _DEMO",
+                        "district", "Etoa-Meki"));
+                check(adminUpdate.isOk(),
+                        "M2-B06 PLATFORM_ADMIN ADMIN_UPDATE_AGENCY doit reussir, recu: " + adminUpdate.getBody());
+            });
+        }
     }
 
     private static AllGoServer startServer(DbPool pool, Clock clock, CertIdentity srvCert) throws Exception {
@@ -924,15 +963,16 @@ public final class ServerIntegrationTests {
                 "DELETE FROM registration_requests",
                 "DELETE FROM tarif WHERE depart_id::text NOT LIKE 'd3f1c2a4-%'",
                 "DELETE FROM depart_programme WHERE id::text NOT LIKE 'd3f1c2a4-%'",
+                "UPDATE agence SET district = 'Mvan' WHERE id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d51'",
                 "UPDATE agence SET manager_user_id = NULL WHERE id::text LIKE 'b1c2d3e4-%'",
+                "DELETE FROM agence WHERE id::text NOT LIKE 'b1c2d3e4-%'",
+                "DELETE FROM users WHERE id::text NOT LIKE '33333333-%'",
                 "UPDATE users SET role = 'AGENCY_MANAGER', agency_id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d51' WHERE id = '33333333-3333-4333-8333-333333333303'",
                 "UPDATE users SET role = 'AGENCY_MANAGER', agency_id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d52' WHERE id = '33333333-3333-4333-8333-333333333304'",
                 "UPDATE users SET role = 'AGENCY_MANAGER', agency_id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d53' WHERE id = '33333333-3333-4333-8333-333333333305'",
                 "UPDATE agence SET manager_user_id = '33333333-3333-4333-8333-333333333303' WHERE id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d51'",
                 "UPDATE agence SET manager_user_id = '33333333-3333-4333-8333-333333333304' WHERE id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d52'",
                 "UPDATE agence SET manager_user_id = '33333333-3333-4333-8333-333333333305' WHERE id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d53'",
-                "DELETE FROM users WHERE id::text NOT LIKE '33333333-%'",
-                "DELETE FROM agence WHERE id::text NOT LIKE 'b1c2d3e4-%'",
                 "UPDATE depart_programme SET places_dispo = 1, statut = 'OPEN' WHERE id = 'd3f1c2a4-8b1e-4f6a-9c2d-1e5b7a9c0d32'"
             };
             for (String sql : cleanups) {

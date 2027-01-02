@@ -123,12 +123,11 @@ public final class AdminHandler {
     }
 
     public Map<String, Object> updateAgency(Request req, Principal principal) {
-        Map<String, Object> p = req.getPayload();
-        String rawAgencyId = HandlerHelper.str(p, "agencyId");
-        if (!AccessPolicy.canManageAgency(principal, rawAgencyId)) {
-            throw new ServiceException(ErrorCode.FORBIDDEN, "Acces refuse");
+        if (!AccessPolicy.canManageAgenciesAndRoles(principal)) {
+            throw new ServiceException(ErrorCode.FORBIDDEN, "Reserve aux administrateurs plateforme");
         }
-        UUID agencyId = HandlerHelper.parseUuid(rawAgencyId, "Agence introuvable");
+        Map<String, Object> p = req.getPayload();
+        UUID agencyId = HandlerHelper.parseUuid(HandlerHelper.str(p, "agencyId"), "Agence introuvable");
         AgencyView updated = agencies.updateAgency(
                 agencyId,
                 HandlerHelper.str(p, "name"),
