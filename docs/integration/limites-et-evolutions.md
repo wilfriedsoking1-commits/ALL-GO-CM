@@ -1,11 +1,11 @@
 # Limites connues et évolutions — ALL GO CM
 
-**Version 2.6 — 1 janvier 2027.** Remplace la version 2.5 du 31 décembre 2026.
+**Version 2.7 — 1 janvier 2027.** Remplace la version 2.6 du 1 janvier 2027.
 Document D04, périmètre M3. Il décrit l'état **réel** de la base d'intégration
-`feature/integration-mvp` (`9d6b23e`, PR #44 M1-S1/S2, PR #45 M1-S3, PR #47 M2-B01,
-PR #48 M2-B02, PR #49 M2-B03, PR #50 M2-B07 et PR #51 M2-B04 fusionnées au 01/01)
-au 1 janvier 2027, ce qui est prouvé, ce qui ne l'est pas, et les tâches qui corrigent
-chaque écart. Il ne remplace pas le contrat
+`feature/integration-mvp` (`29db931`, PR #44 M1-S1/S2, PR #45 M1-S3, PR #47 M2-B01,
+PR #48 M2-B02, PR #49 M2-B03, PR #50 M2-B07, PR #51 M2-B04 et PR #52 M2-B05
+fusionnées au 01/01) au 1 janvier 2027, ce qui est prouvé, ce qui ne l'est pas, et les
+tâches qui corrigent chaque écart. Il ne remplace pas le contrat
 [`contrat-mobile-backend.md`](contrat-mobile-backend.md) ni le cahier des charges v3.
 
 ## 1. Ce qui est prouvé au 29 décembre 2026
@@ -58,7 +58,6 @@ l'amplification et l'allocation, il ne protège pas contre un déni de service v
 | Écart constaté dans le code intégré | Effet | Tâche qui corrige |
 |---|---|---|
 | La recherche renvoie des départs passés | Résultats inutilisables, tests serveur qui figent l'horloge (R4) | M2-B04 |
-| `assignAgencyManager` ne révoque pas l'ancien manager | Deux managers possibles sur une agence (R5) | M2-B05 |
 | `ADMIN_UPDATE_AGENCY` accepte un `AGENCY_MANAGER` | Un manager modifie sa propre agence (R6, décision C6) | M2-B06 |
 | Mobile non branché sur `GET_DEPART` (détail d'un départ) | Tarifs d'un départ non lus sur le serveur depuis le détail | M1-S4 |
 | Mobile non branché sur `LIST_MY_BOOKINGS`, `GET_BOOKING_RECEIPT`, `GET_REQUEST_STATUS` | Historique/billet encore locaux, reçu PDF non issu du serveur | M1-S5, M1-S6 |
@@ -120,6 +119,17 @@ dans le fuseau `Africa/Douala` ; les tests `ServerIntegrationTests` passent de l
 `M2-B04` (départ `J-1` absent avec et sans date, fraîcheur du seed ≥ 3 agences Yaoundé → Douala
 à `J+1`) et du test `ALREADY_DEPARTED` avec un départ passé réel ; `server/scripts/test.py`
 15/15 scénarios PASS, `security_guard.py` PASS). Réserve : aucune.
+
+Corrigés le 1 janvier 2027 par la PR #52 (`29db931`) : M2-B05 (`assignAgencyManager` révoque
+dans la même transaction l'ancien manager — role `TRAVELER`, `agency_id` NULL,
+`manager_user_id` NULL —, détache toute ancienne agence d'un manager réaffecté et révoque
+les sessions actives de l'ancien et du nouveau manager ; `UserRepository.assignAgencyManager`
+renvoie désormais `List<UUID>` ; `PgUserRepository` verrouille l'agence et le nouvel utilisateur
+(`SELECT ... FOR UPDATE`), puis met à jour les lignes dans une transaction ; aucun changement
+requis dans `AccessPolicy` ; test `M2-B05` ajouté dans `ServerIntegrationTests` (ancien manager
+reçoit `FORBIDDEN` après réassignation, manager déplacé perd l'accès à l'ancienne agence et
+gère la nouvelle, lien `manager_user_id` nettoyé, 1 seul manager actif par agence) ;
+`server/scripts/test.py` 16/16 scénarios PASS, `security_guard.py` PASS). Réserve : aucune.
 
 ## 5. Limites de sécurité applicative
 
