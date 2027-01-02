@@ -50,7 +50,7 @@ Refusé / Bloqué.
 | 2027-01-02 | 1 | M3-DEV1 | – | `6f42c72` | `dev` avancée en avance rapide de `f18ed9c` à `6f42c72` (M1-S5) ; `feature/integration-mvp` à `6f42c72` ; `main` inchangée (`3671919`) | Fusionné |
 | 2027-01-02 | 1 | M3-DEV1 | – | `17b3d6b` | `dev` avancée en avance rapide de `6f42c72` à `17b3d6b` (M1-S6) ; `feature/integration-mvp` à `17b3d6b` ; `main` inchangée (`3671919`) | Fusionné |
 | 2027-01-02 | 1 | M3-DEV1 | – | `2c66e7b` | `dev` avancée en avance rapide de `17b3d6b` à `2c66e7b` (M1-S7) ; `feature/integration-mvp` à `2c66e7b` ; `main` inchangée (`3671919`) | Fusionné |
-| 2026-12-29 | 5 | M3-DTLS | – | – | **Bloqué** : le client DTLS Android dépend de M1-S8 et d'un téléphone réel ; aucun test DTLS sur terminal à ce jour | Bloqué |
+| 2027-01-02 | 5 | M3-DTLS | – | – | Serveur : DTLS 1.2 multi-pair vérifié (`DtlsMultiServer` : 12 scénarios mono-client + 5 multi-pair verts le 02/01, `verify_all.py` PASS) ; `AllGoServer` branche déjà le transport. Mobile : M1-S8 (client DTLS Android) reste à implémenter par M1 selon `docs/14-dtls-integration-et-validation.md` ; démo finale dépendante. | En cours (côté serveur prêt) |
 | 2026-12-29 | 6 | M3-DEMO | – | – | **Bloqué** : dépend du parcours complet M1/M2 et du DTLS ; PR finale `dev` → `main` non ouverte | Bloqué |
 
 ## Points d'intégration (fin d'onde)
