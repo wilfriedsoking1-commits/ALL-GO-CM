@@ -171,16 +171,23 @@ public final class ApiClient {
         send("ADMIN_LIST_BOOKINGS", payload, callback);
     }
 
-    /** Désactivation d'un départ (F08/M06) ; le serveur vérifie le rôle admin. */
-    public void adminDisableOffer(String offerId, Callback callback) {
+    /** Création d'un départ (M1-S7) ; le serveur vérifie le rôle et l'agence. */
+    public void adminCreateDepart(String agencyId, String trajetId, String service,
+                                  String date, String time, int capacity,
+                                  Callback callback) {
         JSONObject payload = new JSONObject();
         try {
-            payload.put("offerId", offerId == null ? "" : offerId);
+            payload.put("agencyId", agencyId == null ? "" : agencyId);
+            payload.put("trajetId", trajetId == null ? "" : trajetId);
+            payload.put("service", service == null ? "" : service);
+            payload.put("date", date == null ? "" : date);
+            payload.put("time", time == null ? "" : time);
+            payload.put("capacity", capacity);
         } catch (JSONException e) {
-            deliver(callback, ApiResult.invalidResponse("payload de désactivation"));
+            deliver(callback, ApiResult.invalidResponse("payload de création de départ"));
             return;
         }
-        send("ADMIN_DISABLE_OFFER", payload, callback);
+        send("ADMIN_CREATE_DEPART", payload, callback);
     }
 
     /** Recherche paginée des agences par ville ou coordonnées. */

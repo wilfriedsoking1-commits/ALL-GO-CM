@@ -16,9 +16,8 @@ import cm.allgo.network.ServerConfig;
 import cm.allgo.session.SessionStore;
 
 /**
- * Actions d'administration (F08/M06) contre le serveur réel :
- * liste des réservations et désactivation d'un départ.
- * Le rôle n'est pas renvoyé par LOGIN : c'est le serveur qui tranche (FORBIDDEN).
+ * Administration minimale (M1-S7) : ADMIN_LIST_BOOKINGS et ADMIN_CREATE_DEPART.
+ * Le rôle est tranché par le serveur (FORBIDDEN), jamais par une valeur locale.
  */
 public final class AdminService {
 
@@ -32,8 +31,8 @@ public final class AdminService {
         void onResult(Status status, String message, Page page);
     }
 
-    public interface ActionCallback {
-        void onResult(Status status, String message, boolean active);
+    public interface CreateDepartCallback {
+        void onResult(Status status, String message, String departureId);
     }
 
     /** Une page de réservations et le curseur de la suivante. */
@@ -75,13 +74,13 @@ public final class AdminService {
     public void listBookings(String cursor, PageCallback callback) {
         String problem = prepare();
         if (problem != null) {
-            deliverPage(callback, Status.NO_SERVER, problem, null);
+            callback.onResult(Status.NO_SERVER, problem, null);
             return;
         }
         api.adminListBookings(cursor, DEFAULT_LIMIT, result -> {
             if (!result.isOk()) {
                 Status status = mapStatus(result);
-                deliverPage(callback, status, message(result, status), null);
+                callback.onResult(status, message(result, status), null);
                 return;
             }
             try {
@@ -97,37 +96,42 @@ public final class AdminService {
                 String next = (rawCursor == null || rawCursor == JSONObject.NULL)
                         ? null
                         : String.valueOf(rawCursor);
-                deliverPage(callback, Status.OK, null, new Page(bookings, next));
+                callback.onResult(Status.OK, null, new Page(bookings, next));
             } catch (JSONException e) {
-                deliverPage(callback, Status.ERROR,
+                callback.onResult(Status.ERROR,
                         context.getString(R.string.admin_error_bad_response), null);
             }
         });
     }
 
-    public void disableOffer(String offerId, ActionCallback callback) {
+    public void createDepart(String agencyId, String trajetId, String service,
+                             String date, String time, int capacity,
+                             CreateDepartCallback callback) {
         String problem = prepare();
         if (problem != null) {
-            deliverAction(callback, Status.NO_SERVER, problem, true);
+            callback.onResult(Status.NO_SERVER, problem, null);
             return;
         }
-        api.adminDisableOffer(offerId, result -> {
+        api.adminCreateDepart(agencyId, trajetId, service, date, time, capacity, result -> {
             if (!result.isOk()) {
                 Status status = mapStatus(result);
-                deliverAction(callback, status, message(result, status), true);
+                callback.onResult(status, message(result, status), null);
                 return;
             }
             try {
                 JSONObject data = new JSONObject(result.getData());
-                JSONObject offer = data.optJSONObject("offer");
-                boolean active = offer == null || offer.optBoolean("active", false);
-                String message = active
-                        ? context.getString(R.string.admin_disable_already)
-                        : context.getString(R.string.admin_disable_done);
-                deliverAction(callback, Status.OK, message, active);
+                String departureId = data.optString("departureId", "");
+                if (departureId.isEmpty()) {
+                    callback.onResult(Status.ERROR,
+                            context.getString(R.string.admin_error_bad_response), null);
+                    return;
+                }
+                callback.onResult(Status.OK,
+                        context.getString(R.string.admin_create_depart_done, departureId),
+                        departureId);
             } catch (JSONException e) {
-                deliverAction(callback, Status.ERROR,
-                        context.getString(R.string.admin_error_bad_response), true);
+                callback.onResult(Status.ERROR,
+                        context.getString(R.string.admin_error_bad_response), null);
             }
         });
     }
@@ -180,15 +184,5 @@ public final class AdminService {
             default:
                 return result.getLabel();
         }
-    }
-
-    private static void deliverPage(PageCallback callback, Status status,
-                                    String message, Page page) {
-        if (callback != null) callback.onResult(status, message, page);
-    }
-
-    private static void deliverAction(ActionCallback callback, Status status,
-                                      String message, boolean active) {
-        if (callback != null) callback.onResult(status, message, active);
     }
 }

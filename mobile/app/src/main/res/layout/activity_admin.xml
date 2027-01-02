@@ -54,7 +54,7 @@
                 android:textAppearance="@style/TextAppearance.ALLGO.Notice" />
         </LinearLayout>
 
-        <!-- Désactivation manuelle par identifiant de départ. -->
+        <!-- Création d'un départ (ADMIN_CREATE_DEPART). -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.ALLGO.Card"
             android:layout_width="match_parent"
@@ -72,26 +72,76 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/admin_disable_title"
+                    android:text="@string/admin_create_depart_title"
                     android:textAppearance="@style/TextAppearance.ALLGO.Eyebrow" />
 
                 <EditText
-                    android:id="@+id/inputOfferId"
+                    android:id="@+id/inputAdminAgencyId"
                     style="@style/Widget.ALLGO.Input"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:hint="@string/admin_disable_hint"
+                    android:hint="@string/admin_create_agency_hint"
                     android:inputType="text"
                     android:singleLine="true" />
 
+                <EditText
+                    android:id="@+id/inputAdminTrajetId"
+                    style="@style/Widget.ALLGO.Input"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:hint="@string/admin_create_trajet_hint"
+                    android:inputType="text"
+                    android:singleLine="true" />
+
+                <EditText
+                    android:id="@+id/inputAdminService"
+                    style="@style/Widget.ALLGO.Input"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:hint="@string/admin_create_service_hint"
+                    android:inputType="textCapCharacters"
+                    android:singleLine="true" />
+
+                <EditText
+                    android:id="@+id/inputAdminDate"
+                    style="@style/Widget.ALLGO.Input"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:hint="@string/admin_create_date_hint"
+                    android:inputType="date"
+                    android:singleLine="true" />
+
+                <EditText
+                    android:id="@+id/inputAdminTime"
+                    style="@style/Widget.ALLGO.Input"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:hint="@string/admin_create_time_hint"
+                    android:inputType="time"
+                    android:singleLine="true" />
+
+                <EditText
+                    android:id="@+id/inputAdminCapacity"
+                    style="@style/Widget.ALLGO.Input"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:hint="@string/admin_create_capacity_hint"
+                    android:inputType="number"
+                    android:singleLine="true" />
+
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnDisableOffer"
+                    android:id="@+id/btnAdminCreateDepart"
                     style="@style/Widget.ALLGO.Button"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="@string/admin_disable_action" />
+                    android:text="@string/admin_create_depart_action" />
 
                 <TextView
                     android:id="@+id/textAdminMessage"
