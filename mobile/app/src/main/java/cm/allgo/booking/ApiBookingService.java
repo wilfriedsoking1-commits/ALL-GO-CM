@@ -32,8 +32,7 @@ public final class ApiBookingService implements BookingService {
     }
 
     @Override
-    public void createBooking(BookingRequest request, boolean simulateLostResponse,
-                              Callback callback) {
+    public void createBooking(BookingRequest request, Callback callback) {
         String problem = prepare();
         if (problem != null) {
             deliver(callback, BookingResult.failed(problem));
@@ -60,15 +59,8 @@ public final class ApiBookingService implements BookingService {
                                 context.getString(R.string.booking_error_bad_response)));
                         return;
                     }
-                    if (simulateLostResponse) {
-                        // La réservation existe côté serveur : on simule seulement la perte
-                        // de la réponse, puis « Vérifier le statut » la retrouve.
-                        deliver(callback, BookingResult.unknown(
-                                context.getString(R.string.booking_lost_simulated)));
-                    } else {
-                        deliver(callback, BookingResult.confirmed(
-                                booking.id, booking.reference));
-                    }
+                    deliver(callback, BookingResult.confirmed(
+                            booking.id, booking.reference));
                 });
     }
 

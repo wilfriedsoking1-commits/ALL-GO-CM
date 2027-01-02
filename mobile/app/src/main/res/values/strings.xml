@@ -48,7 +48,6 @@
     <string name="confirmation_ref">Référence : %1$s</string>
     <string name="confirmation_request_id">Identifiant de demande : %1$s</string>
     <string name="btn_done">Terminer</string>
-    <string name="booking_simulate_lost">Simuler une réponse perdue (test)</string>
     <string name="booking_history_error">Réservation confirmée mais historique non enregistré</string>
     <string name="btn_my_bookings">Mes réservations</string>
     <string name="my_bookings_title">Mes réservations</string>
@@ -97,7 +96,6 @@
     <string name="detail_eyebrow">DÉTAIL DU DÉPART</string>
     <string name="detail_price_label">PRIX DU BILLET</string>
     <string name="booking_eyebrow">RÉSERVATION</string>
-    <string name="booking_simulation_helper">Option de test : le résultat de la réservation n\'est pas modifié.</string>
     <string name="confirmation_eyebrow">BILLET CONFIRMÉ</string>
     <string name="confirmation_subtitle">Votre place est enregistrée. Retrouvez votre billet dans Mes réservations.</string>
     <string name="ticket_eyebrow">VOTRE BILLET</string>
@@ -199,7 +197,7 @@
     <!-- Réservation serveur (F09) -->
     <string name="booking_server_notice">Réservation réelle sur le serveur ALL GO CM</string>
     <string name="booking_login_required">Connecte-toi pour réserver ce départ sur le serveur.</string>
-    <string name="booking_lost_simulated">Réponse perdue simulée — la réservation existe peut-être : vérifie le statut.</string>
+    <string name="booking_demo_unavailable">Réservation de démonstration indisponible : choisis un départ du serveur.</string>
     <string name="booking_status_not_found">Aucune réservation connue pour cette demande.</string>
     <string name="booking_failed">Réservation refusée : %1$s</string>
     <string name="booking_error_no_server">Serveur non configuré — renseigne l\'adresse IP sur l\'accueil.</string>
