@@ -3,6 +3,7 @@ package cm.allgo;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.location.Location;
 import android.location.LocationListener;
@@ -283,44 +284,12 @@ public class NearbyAgenciesActivity extends BaseActivity {
 
     private void showAgency(Agency agency) {
         if (agency.getAgencyId().isEmpty() || !configureServer()) return;
-        int version = searchVersion;
-        apiClient.getAgency(agency.getAgencyId(), result -> {
-            if (version != searchVersion || isFinishing() || isDestroyed()) return;
-            if (!result.isOk()) {
-                textStatus.setText(R.string.agency_detail_error);
-                return;
-            }
-            try {
-                Agency detail = AgencyMapper.fromAgencyDataJson(result.getData());
-                String description = detail.getOperator() + "\n" + detail.getCity()
-                        + (detail.getDistrict().isEmpty() ? "" : " · " + detail.getDistrict())
-                        + (detail.getAddress().isEmpty() ? "" : "\n" + detail.getAddress());
-                android.app.AlertDialog.Builder dialog = new android.app.AlertDialog.Builder(this)
-                        .setTitle(detail.getName()).setMessage(description)
-                        .setNegativeButton(android.R.string.cancel, null);
-                double lat = detail.getLatitude();
-                double lon = detail.getLongitude();
-                if (Double.isFinite(lat) && Double.isFinite(lon)
-                        && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
-                    dialog.setPositiveButton(R.string.agency_open_maps, (d, which) -> {
-                        String coordinates = lat + "," + lon;
-                        String query = android.net.Uri.encode(detail.getName());
-                        android.net.Uri uri = android.net.Uri.parse(
-                                "geo:" + coordinates + "?q=" + coordinates + "(" + query + ")");
-                        try {
-                            startActivity(new android.content.Intent(
-                                    android.content.Intent.ACTION_VIEW, uri));
-                        } catch (android.content.ActivityNotFoundException e) {
-                            textStatus.setText(R.string.agency_maps_unavailable);
-                        }
-                    });
-                }
-                dialog.show();
-            } catch (org.json.JSONException e) {
-                textStatus.setText(R.string.agency_detail_error);
-            }
-        });
+        Intent intent = new Intent(this, AgencyDetailActivity.class);
+        intent.putExtra(AgencyDetailActivity.EXTRA_AGENCY_ID, agency.getAgencyId());
+        intent.putExtra(AgencyDetailActivity.EXTRA_AGENCY_NAME, agency.getName());
+        startActivity(intent);
     }
+
     private static String normalize(String value) {
         if (value == null) return "";
         return Normalizer.normalize(value, Normalizer.Form.NFD)

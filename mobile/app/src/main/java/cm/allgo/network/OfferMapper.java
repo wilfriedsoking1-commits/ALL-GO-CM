@@ -67,7 +67,8 @@ public final class OfferMapper {
                         localTime[0],
                         localTime[1],
                         item.optInt("priceXaf", 0),
-                        item.optInt("remainingSeats", 0)));
+                        item.optInt("remainingSeats", 0),
+                        text(item, "category")));
             }
         }
 

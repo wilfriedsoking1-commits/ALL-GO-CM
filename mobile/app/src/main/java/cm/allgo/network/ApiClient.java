@@ -189,6 +189,38 @@ public final class ApiClient {
         }
         send("GET_AGENCY", payload, callback);
     }
+
+    /** Départs d'une agence, paginés ; chaque item porte departureId + tarifId. */
+    public void searchDeparts(String agencyId, String date, String cursor,
+                              int limit, Callback callback) {
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("agencyId", agencyId == null ? "" : agencyId);
+            String isoDate = toIsoDate(date);
+            if (isoDate != null) {
+                payload.put("date", isoDate);
+            }
+            payload.put("cursor", cursor == null ? JSONObject.NULL : cursor);
+            payload.put("limit", limit);
+        } catch (JSONException e) {
+            deliver(callback, ApiResult.invalidResponse("payload de départs"));
+            return;
+        }
+        send("SEARCH_DEPARTS", payload, callback);
+    }
+
+    /** Détail complet d'un départ et de tous ses tarifs (GET_DEPART). */
+    public void getDepart(String departureId, Callback callback) {
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("departureId", departureId == null ? "" : departureId);
+        } catch (JSONException e) {
+            deliver(callback, ApiResult.invalidResponse("identifiant de départ"));
+            return;
+        }
+        send("GET_DEPART", payload, callback);
+    }
+
     /**
      * Recherche des départs réels. On utilise SEARCH_TRAJETS car cette action
      * renvoie le couple departureId + tarifId nécessaire à la réservation,

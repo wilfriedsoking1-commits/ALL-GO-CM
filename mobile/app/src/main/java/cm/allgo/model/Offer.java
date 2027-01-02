@@ -10,15 +10,23 @@ public class Offer {
     private final String departureTime;
     private final int priceXaf;
     private final int seatsLeft;
+    private final String category;
 
     public Offer(String agencyName, String from, String to, String date,
                  String departureTime, int priceXaf, int seatsLeft) {
-        this(null, null, agencyName, from, to, date, departureTime, priceXaf, seatsLeft);
+        this(null, null, agencyName, from, to, date, departureTime, priceXaf, seatsLeft, "");
     }
 
     public Offer(String departureId, String tarifId, String agencyName,
                  String from, String to, String date, String departureTime,
                  int priceXaf, int seatsLeft) {
+        this(departureId, tarifId, agencyName, from, to, date, departureTime,
+                priceXaf, seatsLeft, "");
+    }
+
+    public Offer(String departureId, String tarifId, String agencyName,
+                 String from, String to, String date, String departureTime,
+                 int priceXaf, int seatsLeft, String category) {
         this.departureId = departureId;
         this.tarifId = tarifId;
         this.agencyName = agencyName;
@@ -28,6 +36,7 @@ public class Offer {
         this.departureTime = departureTime;
         this.priceXaf = priceXaf;
         this.seatsLeft = seatsLeft;
+        this.category = category == null ? "" : category;
     }
 
     public String getDepartureId() { return departureId; }
@@ -45,4 +54,5 @@ public class Offer {
     public String getDepartureTime() { return departureTime; }
     public int getPriceXaf() { return priceXaf; }
     public int getSeatsLeft() { return seatsLeft; }
+    public String getCategory() { return category; }
 }
