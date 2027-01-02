@@ -161,39 +161,37 @@ Les offres restent identiques quelle que soit la date tant qu'il n'y a pas de se
 > en Wi-Fi partagé avec le PC, contre une instance du code `origin/main`
 > (serveur UDP + PostgreSQL). Voir les tests réalisés plus bas.
 
-## Réservation (M04)
+## Réservation (M1-S6)
 
 - Un UUID de demande est généré puis conservé dans `SharedPreferences` tant que le
-  résultat n'est pas certain (`BookingRequestStore`).
-- `DemoBookingService` est **idempotent** : un même UUID ne crée qu'une seule
-  réservation. La case « Simuler une réponse perdue (test) » permet de vérifier le
-  scénario critique.
+  résultat n'est pas certain (`BookingRequestStore`), isolé par compte.
+- `ApiBookingService` envoie `CREATE_BOOKING` au serveur avec cet UUID d'enveloppe.
+  Le service de démonstration et la case de simulation ont été retirés du parcours réel.
 - Réponse perdue → **« Résultat inconnu — vérifier le statut »**, jamais
-  « réservation échouée ». Le bouton **Vérifier le statut** retrouve la même référence.
-- `BookingService` est une interface : `DemoBookingService` sera remplacé par
-  `ApiBookingService` (`CREATE_BOOKING` / `GET_REQUEST_STATUS`) sans changer les écrans.
+  « réservation échouée ». Le bouton **Vérifier le statut** appelle
+  `GET_REQUEST_STATUS` avec le **même `requestId`** (jamais de nouvel UUID) et
+  retrouve la réservation unique créée par le serveur.
 
-## Historique, billet et PDF (M05)
+## Historique, reçu et PDF (M1-S5)
 
-- `BookingHistoryStore` enregistre les réservations confirmées, une seule fois par
-  référence, et les affiche dans **Mes réservations**.
-- `ReceiptPdfGenerator` crée le reçu en PDF avec `PdfDocument` (A4) dans
-  `cacheDir/receipts/`, sans dépendance externe.
+- `ServerBookingHistory` lit l'historique (`LIST_MY_BOOKINGS`) et le reçu
+  (`GET_BOOKING_RECEIPT`) directement sur le serveur ; ils sont la seule source
+  de **Mes réservations** et du billet.
+- `ReceiptPdfGenerator` crée le « Reçu de réservation » en PDF avec `PdfDocument`
+  (A4) dans `cacheDir/receipts/`, depuis le reçu serveur, avec la mention
+  « Non payé — à régler à l'agence », sans dépendance externe.
 - Partage via `FileProvider` (`<applicationId>.fileprovider`, `<cache-path>` `receipts/`)
   et `Intent.ACTION_SEND` avec `FLAG_GRANT_READ_URI_PERMISSION`.
 
 ## Annulation (F07)
 
-- Chaque réservation porte un **statut** (`CONFIRMED` / `CANCELLED`) et sa date
-  d'annulation, persistés dans `BookingHistoryStore`.
+- Le **statut** (`CONFIRMED` / `CANCELLED`) et l'état du paiement proviennent du
+  serveur et prévalent sur toute valeur locale.
 - **Mes réservations** affiche une pastille de statut et un bouton **Annuler**
   (absent si la réservation est déjà annulée), avec confirmation.
-- Le **billet** propose la même action et met à jour sa pastille après coup.
-- L'annulation est **idempotente** : appeler `cancelBooking` deux fois renvoie le
+- Le **billet** propose la même action et recharge `GET_BOOKING_RECEIPT` après coup.
+- L'annulation est **idempotente** : `CANCEL_BOOKING` (`bookingId`) renvoie le
   même état annulé sans second effet (aucune double restitution).
-- `BookingService.cancelBooking(...)` et `ApiClient.cancelBooking(...)`
-  (`CANCEL_BOOKING`, `bookingId`) préparent le branchement serveur ; la version
-  réelle restituera la place côté serveur.
 
 ## Agences proches (M06)
 

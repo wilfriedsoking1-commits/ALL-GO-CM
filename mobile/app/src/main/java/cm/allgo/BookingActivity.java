@@ -4,7 +4,6 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
@@ -13,22 +12,20 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import org.json.JSONException;
-
 import cm.allgo.booking.ApiBookingService;
-import cm.allgo.booking.BookingHistoryStore;
-import cm.allgo.booking.BookingRecord;
 import cm.allgo.booking.BookingRequest;
 import cm.allgo.booking.BookingRequestStore;
 import cm.allgo.booking.BookingResult;
-import cm.allgo.booking.BookingService;
-import cm.allgo.booking.DemoBookingService;
 import cm.allgo.model.Offer;
 import cm.allgo.network.ServerConfig;
 import cm.allgo.session.SessionStore;
 import cm.allgo.ui.BaseActivity;
 
-/** Écran Réservation : serveur réel pour les offres serveur, démo sinon. */
+/**
+ * Écran Réservation : parcours réel uniquement (M1-S6).
+ * L'UUID d'idempotence de BookingRequestStore est réutilisé tel quel après
+ * une réponse perdue ; « Vérifier le statut » interroge GET_REQUEST_STATUS.
+ */
 public class BookingActivity extends BaseActivity {
 
     public static final String EXTRA_OFFER_ID = "offerId";
@@ -42,13 +39,10 @@ public class BookingActivity extends BaseActivity {
     public static final String EXTRA_SEATS = "seats";
 
     private BookingRequestStore store;
-    private DemoBookingService demoService;
     private ApiBookingService apiService;
-    private BookingService service;
 
     private Offer offer;
     private String requestId;
-    private boolean serverOffer;
     private boolean serverReady;
     private boolean submitting;
 
@@ -99,7 +93,6 @@ public class BookingActivity extends BaseActivity {
                 getString(R.string.detail_seats, offer.getSeatsLeft()));
 
         store = new BookingRequestStore(this);
-        demoService = new DemoBookingService(this);
         apiService = new ApiBookingService(this);
 
         btnConfirm.setOnClickListener(v -> submit());
@@ -115,20 +108,16 @@ public class BookingActivity extends BaseActivity {
         }
     }
 
-    /** Choisit serveur/démo et adapte le bouton selon la connexion. */
+    /** Vérifie les prérequis serveur et affiche l'écran de reprise si une demande est en attente. */
     private void configureMode() {
-        serverOffer = offer.isServerOffer();
         btnCheck.setVisibility(View.GONE);
 
-        if (!serverOffer) {
-            serverReady = true;
-            service = demoService;
-            textNotice.setText(R.string.booking_notice);
-            textStatus.setText("");
+        if (!offer.isServerOffer()) {
+            serverReady = false;
+            textNotice.setText(R.string.booking_server_notice);
+            textStatus.setText(R.string.booking_demo_unavailable);
             btnConfirm.setText(R.string.btn_book);
-            btnConfirm.setEnabled(true);
-            btnConfirm.setOnClickListener(v -> submit());
-            showPendingIfAny();
+            btnConfirm.setEnabled(false);
             return;
         }
 
@@ -150,7 +139,6 @@ public class BookingActivity extends BaseActivity {
         }
 
         serverReady = true;
-        service = apiService;
         textStatus.setText("");
         btnConfirm.setText(R.string.btn_book);
         btnConfirm.setEnabled(true);
@@ -160,31 +148,31 @@ public class BookingActivity extends BaseActivity {
 
     private void showPendingIfAny() {
         if (store.hasPendingFor(offer)) {
+            requestId = store.pendingRequestId();
             textStatus.setText(R.string.booking_pending);
             btnCheck.setVisibility(View.VISIBLE);
         }
     }
 
     private void submit() {
-        if (!serverReady || service == null) return;
+        if (!serverReady) return;
         BookingRequest request = store.getOrCreate(offer);
         requestId = request.getRequestId();
-        boolean simulateLost =
-                ((CheckBox) findViewById(R.id.checkSimulateLost)).isChecked();
         showLoading();
-        service.createBooking(request, simulateLost, result -> {
+        apiService.createBooking(request, result -> {
             hideLoading();
             handle(result);
         });
     }
 
+    /** Reprise : jamais de nouvel UUID, GET_REQUEST_STATUS sur la clé stable. */
     private void checkStatus() {
-        if (!serverReady || service == null) return;
+        if (!serverReady) return;
         String id = requestId != null ? requestId : store.pendingRequestId();
         if (id == null) return;
         requestId = id;
         showLoading();
-        service.checkStatus(id, result -> {
+        apiService.checkStatus(id, result -> {
             hideLoading();
             handle(result);
         });
@@ -193,7 +181,6 @@ public class BookingActivity extends BaseActivity {
     private void handle(BookingResult result) {
         switch (result.getStatus()) {
             case CONFIRMED:
-                saveRecord(result);
                 store.markResolved();
                 goToConfirmation(result);
                 break;
@@ -211,28 +198,6 @@ public class BookingActivity extends BaseActivity {
                         safeMessage(result.getMessage())));
                 btnCheck.setVisibility(View.VISIBLE);
                 break;
-        }
-    }
-
-    private void saveRecord(BookingResult result) {
-        BookingRecord record = new BookingRecord(
-                result.getBookingId(),
-                requestId,
-                offer.getAgencyName(),
-                offer.getFrom(),
-                offer.getTo(),
-                offer.getDate(),
-                offer.getDepartureTime(),
-                offer.getPriceXaf(),
-                offer.getSeatsLeft(),
-                BookingRecord.STATUS_CONFIRMED,
-                null,
-                result.getReference(),
-                serverOffer);
-        try {
-            new BookingHistoryStore(this).save(record);
-        } catch (JSONException e) {
-            textStatus.setText(R.string.booking_history_error);
         }
     }
 

@@ -21,12 +21,10 @@ public final class ApiBookingService implements BookingService {
     private final Context context;
     private final ApiClient api = new ApiClient();
     private final SessionStore session;
-    private final BookingHistoryStore history;
 
     public ApiBookingService(Context context) {
         this.context = context.getApplicationContext();
         this.session = new SessionStore(this.context);
-        this.history = new BookingHistoryStore(this.context);
     }
 
     public boolean hasSession() {
@@ -34,8 +32,7 @@ public final class ApiBookingService implements BookingService {
     }
 
     @Override
-    public void createBooking(BookingRequest request, boolean simulateLostResponse,
-                              Callback callback) {
+    public void createBooking(BookingRequest request, Callback callback) {
         String problem = prepare();
         if (problem != null) {
             deliver(callback, BookingResult.failed(problem));
@@ -62,15 +59,8 @@ public final class ApiBookingService implements BookingService {
                                 context.getString(R.string.booking_error_bad_response)));
                         return;
                     }
-                    if (simulateLostResponse) {
-                        // La réservation existe côté serveur : on simule seulement la perte
-                        // de la réponse, puis « Vérifier le statut » la retrouve.
-                        deliver(callback, BookingResult.unknown(
-                                context.getString(R.string.booking_lost_simulated)));
-                    } else {
-                        deliver(callback, BookingResult.confirmed(
-                                booking.id, booking.reference));
-                    }
+                    deliver(callback, BookingResult.confirmed(
+                            booking.id, booking.reference));
                 });
     }
 
@@ -137,7 +127,6 @@ public final class ApiBookingService implements BookingService {
                         ? null
                         : emptyToNull(booking.optString("reference", ""));
                 if (booking == null || "CANCELLED".equals(status)) {
-                    markLocalCancelled(bookingId);
                     deliver(callback, BookingResult.cancelled(bookingId, reference));
                 } else {
                     deliver(callback, BookingResult.unknown(
@@ -166,17 +155,6 @@ public final class ApiBookingService implements BookingService {
         api.configure(host, ApiClient.DEFAULT_PORT);
         api.setSessionToken(session.getToken());
         return null;
-    }
-
-    /** Met à jour l'historique local après une annulation confirmée par le serveur. */
-    private void markLocalCancelled(String bookingId) {
-        BookingRecord record = history.find(bookingId);
-        if (record == null || record.isCancelled()) return;
-        try {
-            history.save(record.asCancelled(String.valueOf(System.currentTimeMillis())));
-        } catch (JSONException ignored) {
-            // L'annulation serveur reste valide ; l'historique sera relu tel quel.
-        }
     }
 
     /**

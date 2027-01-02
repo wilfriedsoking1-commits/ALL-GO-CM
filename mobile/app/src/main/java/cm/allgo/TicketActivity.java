@@ -17,26 +17,26 @@ import androidx.core.view.WindowInsetsCompat;
 import java.io.File;
 
 import cm.allgo.booking.ApiBookingService;
-import cm.allgo.booking.BookingHistoryStore;
-import cm.allgo.booking.BookingRecord;
 import cm.allgo.booking.BookingResult;
-import cm.allgo.booking.BookingService;
-import cm.allgo.booking.DemoBookingService;
 import cm.allgo.booking.ReceiptPdfGenerator;
+import cm.allgo.booking.ServerBookingHistory;
+import cm.allgo.model.BookingReceipt;
+import cm.allgo.network.BookingMapper;
 import cm.allgo.ui.BaseActivity;
 
-/** Billet et reçu PDF partageable via FileProvider. Annulation possible avant départ (F07). */
+/** Billet et « Reçu de réservation » PDF lus sur le serveur (F07/M1-S5). */
 public class TicketActivity extends BaseActivity {
 
     public static final String EXTRA_BOOKING_ID = "booking_id";
 
-    private BookingRecord record;
-    private DemoBookingService demoService;
+    private String bookingId;
+    private BookingReceipt receipt;
+    private ServerBookingHistory history;
     private ApiBookingService apiService;
-    private BookingHistoryStore history;
     private TextView textTicketStatus;
     private TextView textTicketBadge;
     private TextView textTicketNotice;
+    private View btnShareReceipt;
     private View btnCancelTicket;
 
     @Override
@@ -50,48 +50,63 @@ public class TicketActivity extends BaseActivity {
             return insets;
         });
 
-        String bookingId = getIntent().getStringExtra(EXTRA_BOOKING_ID);
-        history = new BookingHistoryStore(this);
-        demoService = new DemoBookingService(this);
-        apiService = new ApiBookingService(this);
-        record = history.find(bookingId);
-        if (record == null) {
+        bookingId = getIntent().getStringExtra(EXTRA_BOOKING_ID);
+        if (bookingId == null || bookingId.trim().isEmpty()) {
             finish();
             return;
         }
+        history = new ServerBookingHistory(this);
+        apiService = new ApiBookingService(this);
 
         textTicketStatus = findViewById(R.id.textTicketStatus);
         textTicketBadge = findViewById(R.id.textTicketBadge);
         textTicketNotice = findViewById(R.id.textTicketNotice);
+        btnShareReceipt = findViewById(R.id.btnShareReceipt);
         btnCancelTicket = findViewById(R.id.btnCancelTicket);
-        textTicketNotice.setText(record.isRemote()
-                ? R.string.ticket_notice_server
-                : R.string.booking_notice);
-
-        ((TextView) findViewById(R.id.textTicketRef)).setText(
-                getString(R.string.confirmation_ref, record.getDisplayReference()));
-        ((TextView) findViewById(R.id.textTicketRequest)).setText(
-                getString(R.string.confirmation_request_id, record.getRequestId()));
-        ((TextView) findViewById(R.id.textTicketAgency)).setText(record.getAgency());
-        ((TextView) findViewById(R.id.textTicketRoute)).setText(
-                getString(R.string.detail_route, record.getFrom(), record.getTo()));
-        ((TextView) findViewById(R.id.textTicketDate)).setText(
-                getString(R.string.detail_date, record.getDate()));
-        ((TextView) findViewById(R.id.textTicketTime)).setText(
-                getString(R.string.detail_time, record.getTime()));
-        ((TextView) findViewById(R.id.textTicketPrice)).setText(
-                getString(R.string.detail_price, record.getPriceXaf()));
-        ((TextView) findViewById(R.id.textTicketSeats)).setText(
-                getString(R.string.detail_seats, record.getSeats()));
-
-        findViewById(R.id.btnShareReceipt).setOnClickListener(v -> shareReceipt());
+        btnShareReceipt.setOnClickListener(v -> shareReceipt());
         btnCancelTicket.setOnClickListener(v -> confirmCancel());
 
-        refreshStatus();
+        load();
+    }
+
+    /** Charge GET_BOOKING_RECEIPT : le reçu serveur est la seule source du billet. */
+    private void load() {
+        textTicketStatus.setText("");
+        textTicketNotice.setText(R.string.ticket_loading);
+        btnShareReceipt.setEnabled(false);
+        btnCancelTicket.setVisibility(View.GONE);
+        history.getReceipt(bookingId, (loaded, error) -> {
+            if (loaded == null) {
+                receipt = null;
+                textTicketNotice.setText(getString(R.string.ticket_error,
+                        error == null ? "" : error));
+                return;
+            }
+            receipt = loaded;
+            String[] when = BookingMapper.splitDepartureAt(receipt.getDepartureAt());
+            textTicketNotice.setText(R.string.receipt_not_unpaid);
+            ((TextView) findViewById(R.id.textTicketRef)).setText(
+                    getString(R.string.confirmation_ref, receipt.getReference()));
+            ((TextView) findViewById(R.id.textTicketRequest)).setText(
+                    getString(R.string.receipt_passenger, receipt.getPassengerDisplayName()));
+            ((TextView) findViewById(R.id.textTicketAgency)).setText(receipt.getAgencyName());
+            ((TextView) findViewById(R.id.textTicketRoute)).setText(
+                    getString(R.string.detail_route, receipt.getOrigin(), receipt.getDestination()));
+            ((TextView) findViewById(R.id.textTicketDate)).setText(
+                    when[0].isEmpty() ? "" : getString(R.string.detail_date, when[0]));
+            ((TextView) findViewById(R.id.textTicketTime)).setText(
+                    when[1].isEmpty() ? "" : getString(R.string.detail_time, when[1]));
+            ((TextView) findViewById(R.id.textTicketPrice)).setText(
+                    getString(R.string.detail_price, receipt.getPriceXaf()));
+            ((TextView) findViewById(R.id.textTicketSeats)).setText(
+                    getString(R.string.receipt_category, receipt.getCategory()));
+            btnShareReceipt.setEnabled(true);
+            refreshStatus();
+        });
     }
 
     private void refreshStatus() {
-        if (record.isCancelled()) {
+        if (receipt == null || receipt.isCancelled()) {
             textTicketBadge.setText(R.string.status_cancelled);
             textTicketBadge.setBackgroundResource(R.drawable.bg_badge_danger);
             textTicketBadge.setTextColor(getColor(R.color.color_danger));
@@ -105,7 +120,7 @@ public class TicketActivity extends BaseActivity {
     }
 
     private void confirmCancel() {
-        if (record.isCancelled()) {
+        if (receipt != null && receipt.isCancelled()) {
             Toast.makeText(this, R.string.booking_already_cancelled, Toast.LENGTH_SHORT).show();
             return;
         }
@@ -118,27 +133,21 @@ public class TicketActivity extends BaseActivity {
     }
 
     private void cancel() {
-        BookingService service = record.isRemote() ? apiService : demoService;
-        service.cancelBooking(record.getBookingId(), result -> {
+        apiService.cancelBooking(bookingId, result -> {
             if (result.getStatus() != BookingResult.Status.CANCELLED) {
                 textTicketStatus.setText(getString(R.string.cancel_error,
                         result.getMessage() == null ? "" : result.getMessage()));
                 return;
             }
-            record = history.find(record.getBookingId());
-            if (record == null) {
-                finish();
-                return;
-            }
-            textTicketStatus.setText("");
-            refreshStatus();
             Toast.makeText(this, R.string.booking_cancelled, Toast.LENGTH_SHORT).show();
+            load(); // L'état CANCELLED est relu depuis le serveur.
         });
     }
 
     private void shareReceipt() {
+        if (receipt == null) return;
         try {
-            File pdf = ReceiptPdfGenerator.generate(this, record);
+            File pdf = ReceiptPdfGenerator.generate(this, receipt);
             Uri uri = FileProvider.getUriForFile(
                     this, getPackageName() + ".fileprovider", pdf);
             Intent intent = new Intent(Intent.ACTION_SEND);
@@ -154,6 +163,7 @@ public class TicketActivity extends BaseActivity {
     @Override
     protected void onDestroy() {
         if (apiService != null) apiService.shutdown();
+        if (history != null) history.shutdown();
         super.onDestroy();
     }
 }

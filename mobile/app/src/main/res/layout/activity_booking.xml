@@ -126,22 +126,6 @@
             android:textSize="14sp"
             android:textStyle="bold" />
 
-        <com.google.android.material.checkbox.MaterialCheckBox
-            android:id="@+id/checkSimulateLost"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:minHeight="48dp"
-            android:text="@string/booking_simulate_lost"
-            android:textColor="@color/color_text_primary"
-            android:textSize="14sp" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/booking_simulation_helper"
-            android:textAppearance="@style/TextAppearance.ALLGO.Caption" />
-
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnBookConfirm"
             style="@style/Widget.ALLGO.Button"

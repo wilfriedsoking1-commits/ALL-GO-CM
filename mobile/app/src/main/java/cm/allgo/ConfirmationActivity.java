@@ -10,7 +10,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-/** Confirmation d'une réservation de démonstration. */
+/** Confirmation d'une réservation créée sur le serveur (M1-S6). */
 public class ConfirmationActivity extends BaseActivity {
 
     public static final String EXTRA_BOOKING_ID = "booking_id";
