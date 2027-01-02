@@ -965,14 +965,14 @@ public final class ServerIntegrationTests {
                 "DELETE FROM depart_programme WHERE id::text NOT LIKE 'd3f1c2a4-%'",
                 "UPDATE agence SET district = 'Mvan' WHERE id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d51'",
                 "UPDATE agence SET manager_user_id = NULL WHERE id::text LIKE 'b1c2d3e4-%'",
+                "DELETE FROM agence WHERE id::text NOT LIKE 'b1c2d3e4-%'",
+                "DELETE FROM users WHERE id::text NOT LIKE '33333333-%'",
                 "UPDATE users SET role = 'AGENCY_MANAGER', agency_id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d51' WHERE id = '33333333-3333-4333-8333-333333333303'",
                 "UPDATE users SET role = 'AGENCY_MANAGER', agency_id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d52' WHERE id = '33333333-3333-4333-8333-333333333304'",
                 "UPDATE users SET role = 'AGENCY_MANAGER', agency_id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d53' WHERE id = '33333333-3333-4333-8333-333333333305'",
                 "UPDATE agence SET manager_user_id = '33333333-3333-4333-8333-333333333303' WHERE id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d51'",
                 "UPDATE agence SET manager_user_id = '33333333-3333-4333-8333-333333333304' WHERE id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d52'",
                 "UPDATE agence SET manager_user_id = '33333333-3333-4333-8333-333333333305' WHERE id = 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d53'",
-                "DELETE FROM users WHERE id::text NOT LIKE '33333333-%'",
-                "DELETE FROM agence WHERE id::text NOT LIKE 'b1c2d3e4-%'",
                 "UPDATE depart_programme SET places_dispo = 1, statut = 'OPEN' WHERE id = 'd3f1c2a4-8b1e-4f6a-9c2d-1e5b7a9c0d32'"
             };
             for (String sql : cleanups) {
