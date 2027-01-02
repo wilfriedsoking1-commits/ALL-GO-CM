@@ -1,0 +1,1009 @@
+diff --git a/docs/03-protocole-udp.md b/docs/03-protocole-udp.md
+index e7cad8e..dea6b4f 100644
+--- a/docs/03-protocole-udp.md
++++ b/docs/03-protocole-udp.md
+@@ -37,8 +37,14 @@ Chaque réponse correspond à une seule requête ; la réponse vaut accusé de r
+ | LOGIN | email,password | sessionToken,expiresAt | Public, limité |
+ | LOGOUT | {} | loggedOut | Session |
+ | SEARCH_OFFERS | mode,origin,destination,date,cursor,limit | items,nextCursor | Public |
++| SEARCH_TRAJETS | originCity,destCity,date,cursor,limit | items,nextCursor | Public |
++| SEARCH_DEPARTS | agencyId,date,cursor,limit | items,nextCursor | Public |
++| LIST_DEPARTS | agencyId,date,cursor,limit | items,nextCursor | Admin (privée) |
++| GET_DEPART | departureId | departure avec tariffs[] | Public |
+ | GET_OFFER | offerId | offer | Public |
+-| CREATE_BOOKING | offerId | booking | Voyageur |
++| CREATE_BOOKING | departureId,tarifId | booking | Voyageur |
++| ADMIN_CREATE_DEPART | agencyId,trajetId,service,date,time,capacity | departureId | Admin |
++| ADMIN_UPDATE_DEPART | departureId et date,time,capacity | departure | Admin |
+ | GET_REQUEST_STATUS | originalRequestId | state,booking si disponible | Même utilisateur |
+ | LIST_MY_BOOKINGS | cursor,limit | items,nextCursor | Voyageur |
+ | CANCEL_BOOKING | bookingId | booking | Propriétaire |
+@@ -48,11 +54,40 @@ Chaque réponse correspond à une seule requête ; la réponse vaut accusé de r
+ | ADMIN_LIST_BOOKINGS | cursor,limit | items,nextCursor | Admin |
+ 
+ Offre : id, mode, origin, destination, departureAt (UTC ISO 8601), priceXaf (entier),
+-remainingSeats, operator, active. Réservation : id, offerId, status (CONFIRMED/CANCELLED),
++remainingSeats, operator, active. Réservation : id, departureId, tarifId, status (CONFIRMED/CANCELLED),
+ priceXaf et departureAt figés, createdAt. Jamais de mots de passe dans les réponses.
+ Les noms ont des bornes de longueur ; les listes diminuent leur page si le JSON dépasse
+ le plafond. Si un élément seul est trop grand : RESPONSE_TOO_LARGE, pas de fragmentation maison.
+ 
++Chaîne agences : entreprise → agence → trajet → départ → tarif. Un résultat de
++SEARCH_TRAJETS ou SEARCH_DEPARTS est un **couple (departureId, tarifId)** : un départ
++proposant deux tarifs produit deux items, identifiés chacun par leur tarifId. Le
++payload CREATE_BOOKING transporte donc departureId et tarifId ; le serveur en déduit
++le prix et l’horaire et ne fait jamais confiance à un prix client. GET_DEPART renvoie
++un départ unique avec ses tarifs dans un tableau `tariffs[]`. LIST_DEPARTS est privée
++(gestion administrative) alors que SEARCH_DEPARTS est publique : mêmes champs, droits
++différents, et la vérification des rôles appartient au serveur ; cette séparation est une
++décision métier à confirmer par M1/M2.
++
++Les actions `SEARCH_OFFERS`, `GET_OFFER`, `ADMIN_CREATE_OFFER`, `ADMIN_UPDATE_OFFER` et
++`ADMIN_DISABLE_OFFER` appartiennent au modèle « offre » du contrat v1. Elles restent
++acceptées par le codec pour compatibilité, mais le MVP agences utilise la chaîne
++trajet → départ → tarif (`SEARCH_TRAJETS`, `SEARCH_DEPARTS`, `GET_DEPART`,
++`CREATE_BOOKING` v2). Un nouveau client ne doit pas implémenter les actions « offre ».
++
++Mesure du 26 novembre 2026 : une ligne de recherche complète pèse environ 396 octets,
++deux lignes 897 octets, trois lignes dépassent le plafond de 1200 octets. La page utile
++des listes de départs est donc de **2 items** (2 items + cursor de 80 caractères =
++1033 octets). `limit` reste une indication cliente bornée à 1..10 ; le serveur remplit
++la page jusqu’au budget d’octets. Détail : docs/16.
++
++Un départ porteur de plusieurs tarifs **peut donc être réparti entre plusieurs pages** :
++c'est accepté et mesuré (4 tarifs d'un même départ ⇒ deux pages de deux couples). Ce
++qui est exigé du serveur n'est pas l'atomicité du groupe mais un ordre total stable
++(departureId, tarifId), un curseur **opaque** reprenant exactement au couple suivant, et
++l'absence de doublon comme de perte. Le client regroupe les couples par `departureId`
++pour reconstruire une vue par départ ; `GET_DEPART` reste la vue atomique d'un départ.
++
+ ## Délais et idempotence
+ Trois envois maximum : attentes 1 s, 2 s, 4 s, petite gigue possible. Même requestId
+ et contenu identique pour une reprise. Socket connectée à l’adresse et au port serveur,
+@@ -63,7 +98,21 @@ GET_REQUEST_STATUS : COMPLETED / NOT_FOUND. NOT_FOUND n’est pas une preuve dé
+ d’échec : un paquet original peut arriver tard ; reprendre le même identifiant ou vérifier à nouveau.
+ 
+ Serveur : unicité (utilisateur, requestId), empreinte de l’action et du contenu ;
+-contenu différent avec même identifiant → REQUEST_ID_CONFLICT. La mutation et son résultat
++contenu différent avec même identifiant → REQUEST_ID_CONFLICT. Le requestId
++d’idempotence est exclusivement celui de l’enveloppe : aucun payload ne le répète.
++Pour `CREATE_BOOKING`, le serveur vérifie en outre `tarif.depart_id = departureId` dans
++la même transaction que la décrémentation de place ; un `tarifId` d’un autre départ est
++refusé (`NOT_FOUND`) avant tout calcul de prix. Ce contrôle est une responsabilité M2
++(B04) et n’est pas couvert par le codec.
++
++Champs et `null` : un champ obligatoire ne peut être ni absent, ni `null`, ni d’un autre
++type (`BAD_REQUEST`) ; un champ optionnel s’omet et n’est pas envoyé à `null`, sauf
++`cursor` qui accepte `null` (première page). `sessionToken: null` vaut absence : accepté
++pour une action publique, refusé en `UNAUTHENTICATED` pour une action privée.
++
++Horaires : `departureAt` (Instant ISO UTC) fait foi dans les échanges ;
++`departureDate` / `departureTime` sont les valeurs locales de la base, réservées à
++l’affichage et à l’édition administrateur (affichage en `Africa/Douala`). La mutation et son résultat
+ sont stockés dans la même transaction. Conserver l’historique des demandes de réservation
+ pendant toute la durée du projet ; pas seulement dans un cache mémoire.
+ Pour REGISTER : unicité email, aucun second compte lors d’une reprise. LOGIN/LOGOUT
+diff --git a/docs/10-extension-agences-recus.md b/docs/10-extension-agences-recus.md
+index 5ddca7f..0665aeb 100644
+--- a/docs/10-extension-agences-recus.md
++++ b/docs/10-extension-agences-recus.md
+@@ -35,6 +35,11 @@ suivi en arrière-plan. Un responsable ne voit pas la position courante du voyag
+ | ADMIN_UPDATE_AGENCY | agencyId + données | agence | Administrateur global |
+ | ADMIN_ASSIGN_MANAGER | userId, agencyId | affectation | Administrateur global |
+ 
++> Les actions de ce tableau restent valides au codec, mais `SEARCH_OFFERS` appartient au
++> modèle « offre » v1. Le MVP agences utilise `SEARCH_TRAJETS`, `SEARCH_DEPARTS`,
++> `GET_DEPART` et `CREATE_BOOKING` v2 (chaîne trajet → départ → tarif), détaillés dans
++> [le contrat JSON exécutable](16-contrat-json-executable.md).
++
+ Les données du reçu restent ≤1200 octets : Android construit le PDF localement.
+ Ne pas envoyer un PDF entier dans un datagramme ni inventer un protocole de fragments.
+ Le reçu contient référence, trajet, agence, passager autorisé, montant XAF, état de
+diff --git a/docs/11-rapport-reseau-securite.md b/docs/11-rapport-reseau-securite.md
+index b04a614..4ffb1ee 100644
+--- a/docs/11-rapport-reseau-securite.md
++++ b/docs/11-rapport-reseau-securite.md
+@@ -47,7 +47,8 @@ DTLS » ci-dessus décrivent les lots précédents ; le document 14 précise l
+ et les intégrations Android/multi-client encore absentes.
+ 
+ ## Quatrième lot — JSON, assemblage et garde-fous
+-Codec JSON strict, 20 scénarios ; parcours DTLS/JSON/login/session/droits/logout en
+-mémoire, 6 scénarios. Total Java : 76, plus 6 tests du garde-fou Git. La limite
++Codec JSON strict, 43 scénarios depuis A02 (20 avant le contrat v2) ; parcours
++DTLS/JSON/login/session/droits/logout en mémoire, 8 scénarios depuis A02 (6 avant).
++Total Java : 101, plus 6 tests du garde-fou Git. La limite
+ historique « pas de JSON » est remplacée par « codec fourni, backend métier non intégré ».
+ Voir documents 16 et 17. Aucun endpoint PostgreSQL ou Android n’est ajouté.
+diff --git a/docs/16-contrat-json-executable.md b/docs/16-contrat-json-executable.md
+index 4a1b554..095ed55 100644
+--- a/docs/16-contrat-json-executable.md
++++ b/docs/16-contrat-json-executable.md
+@@ -28,7 +28,14 @@ et backend doit utiliser la même version, pas réinventer un format parallèle.
+ | REGISTER | email, password, displayName | aucun |
+ | LOGIN | email, password | aucun |
+ | SEARCH_OFFERS | mode, origin, destination, date | agencyId, cursor, limit |
+-| GET_OFFER, CREATE_BOOKING, ADMIN_DISABLE_OFFER | offerId | aucun |
++| SEARCH_TRAJETS | originCity, destCity | date, cursor, limit |
++| SEARCH_DEPARTS | agencyId | date, cursor, limit |
++| LIST_DEPARTS | agencyId | date, cursor, limit |
++| GET_DEPART | departureId | aucun |
++| GET_OFFER, ADMIN_DISABLE_OFFER | offerId | aucun |
++| CREATE_BOOKING | departureId, tarifId | aucun |
++| ADMIN_CREATE_DEPART | agencyId, trajetId, service, date, time, capacity | aucun |
++| ADMIN_UPDATE_DEPART | departureId et au moins un champ modifié | date, time, capacity |
+ | GET_REQUEST_STATUS | originalRequestId | aucun |
+ | LIST_MY_BOOKINGS, ADMIN_LIST_BOOKINGS | aucun | cursor, limit |
+ | CANCEL_BOOKING, GET_BOOKING_RECEIPT | bookingId | aucun |
+@@ -40,19 +47,82 @@ et backend doit utiliser la même version, pas réinventer un format parallèle.
+ | ADMIN_UPDATE_AGENCY | agencyId et au moins un champ modifié | name, service, city, district, address, latitude, longitude, description, active |
+ | ADMIN_ASSIGN_MANAGER | userId, agencyId | aucun |
+ 
+-Identifiants de ressources : 1..64 caractères alphanumériques, tiret ou underscore,
+-commençant par un caractère alphanumérique (un UUID est accepté). Cursor : null ou
+-chaîne 1..80 ; limit entier 1..10. Prix XAF entier 0..10 000 000, capacité entière 1..500.
+-Mode/service : BUS, MOTO, TAXI, TRAIN, AVION. Dates ISO locales, départs en Instant ISO UTC.
++Identifiants de ressources (offerId, bookingId, agencyId, userId, departureId, tarifId,
++trajetId) : 1..64 caractères alphanumériques, tiret ou underscore, commençant par un
++caractère alphanumérique (un UUID est accepté). Cursor : null ou chaîne 1..80 ;
++limit entier 1..10. Prix XAF entier 0..10 000 000, capacité entière 1..500.
++Mode/service : BUS, MOTO, TAXI, TRAIN, AVION. Dates ISO locales (AAAA-MM-JJ),
++heure locale stricte HH:MM:SS (8 caractères exactement, 00:00:00 à 23:59:59),
++départs en Instant ISO UTC. `originCity` et `destCity` sont des chaînes 1..80 :
++l’inégalité des deux villes est une règle serveur, pas une règle de syntaxe.
+ Coordonnées finies et bornées ; jamais une seule coordonnée d’une paire.
+ Les compteurs de stock, les annulations et les conditions de vente restent des règles serveur.
+ 
++## Valeurs null
++- Un champ **obligatoire** ne peut être ni absent, ni `null`, ni d’un autre type :
++  `BAD_REQUEST` dans les trois cas (`departureId`, `tarifId`, `agencyId`, `originCity`,
++  `destCity`, `date`, `time`, `capacity`, `service`…).
++- Un champ **optionnel** s’**omet** ; il ne s’envoie pas à `null` (`date`, `limit`,
++  `capacity` ou `time` d’ADMIN_UPDATE_DEPART). Envoyer `null` est un `BAD_REQUEST`.
++- Seule exception : `cursor` accepte `null` (première page) **ou** une chaîne de 1..80
++  caractères.
++- `sessionToken: null` est accepté pour une action **publique** (il vaut absence) ; il
++  est refusé en `UNAUTHENTICATED` pour une action **privée**.
++- `payload: null`, un tableau à la place d’un objet, ou un champ inconnu : `BAD_REQUEST`.
++
++## Autorité du requestId
++L’identifiant d’idempotence existe uniquement dans l’enveloppe (`requestId`, UUID
++canonique). Aucun payload n’accepte `requestId` : un tel champ est refusé comme champ
++non prévu, y compris pour CREATE_BOOKING. L’unicité serveur reste (utilisateur,
++requestId) avec empreinte de l’action et du contenu (docs/03, docs/architecture/modele-donnees.md).
++CREATE_BOOKING ne transporte jamais `priceXaf`, `departureAt` ni `offerId` : le serveur
++lit le prix et l’horaire dans le tarif et le départ, et répond NOT_FOUND si l’un des
++deux identifiants est inconnu. **Le couple doit être cohérent** : le serveur vérifie
++`tarif.depart_id = departureId` **dans la transaction de réservation** ; un `tarifId`
++qui appartient à un autre départ est refusé (`NOT_FOUND`) avant tout calcul de prix ou
++de place. Ce contrôle appartient à B04 (M2) et n’est pas couvert par le codec.
++
+ TEMPORARILY_UNAVAILABLE complète les codes du document 03. Un FORBIDDEN valide doit
+ être affiché comme refus et accepté par le matcher, sans nouvelle tentative réseau.
+ 
++## Tarifs : mécanisme prévu (A02 ne crée aucune action)
++- **Ce qui existe** : `tarif` est une table du modèle (`depart_id`, `categorie`,
++  `prix_xaf`, unicité `(depart_id, categorie)`, 4 catégories au maximum) ; le codec
++  valide `tarifId` et refuse tout prix envoyé par le client. **Aucune action de
++  protocole** ne crée, modifie ou supprime un tarif, et A02 n’en ajoute pas.
++- **Ce qui est prévu au MVP** : les tarifs sont initialisés par la migration et le seed
++  de démonstration (`database/`, responsabilité M2 / A01).
++- **Ce qui reste à attribuer** : l’administration des tarifs en cours de projet
++  (création ou modification après le seed) n’est affectée à personne dans le backlog
++  actuel. Elle relèvera soit d’un SQL d’exploitation M2, soit d’une action de protocole
++  ultérieure. Cette attribution n’est pas tranchée dans A02 et ne bloque pas le contrat
++  de réservation.
++
++## Horaires dans les réponses
++Trois formes coexistent avec une règle unique : `departureAt` (Instant ISO UTC) fait
++**foi** pour les échanges ; `departureDate` (AAAA-MM-JJ) et `departureTime` (HH:MM:SS)
++sont les colonnes locales `date_depart` / `heure_depart` du modèle, fournies pour
++l’affichage et l’édition administrateur. Toute liste de départs expose `departureAt` ;
++l’écran affiche en `Africa/Douala`. Un client ne reconstruit jamais un `departureAt` à
++partir de la date et de l’heure locales.
++
+ ## Actions publiques
+-PING, REGISTER, LOGIN, SEARCH_OFFERS, GET_OFFER, SEARCH_AGENCIES, GET_AGENCY.
++PING, REGISTER, LOGIN, SEARCH_OFFERS, GET_OFFER, SEARCH_AGENCIES, GET_AGENCY,
++SEARCH_TRAJETS, SEARCH_DEPARTS, GET_DEPART.
+ Toutes les autres nécessitent une session puis le contrôle de droits approprié.
++
++LIST_DEPARTS est **privée** alors que SEARCH_DEPARTS est publique, bien que les deux
++partagent la même forme de payload (`agencyId` obligatoire, `date`, `cursor`, `limit`).
++La distinction est une règle de **permission**, pas de syntaxe ni de confidentialité :
++SEARCH_DEPARTS sert la recherche publique (départs `OPEN` uniquement) ; LIST_DEPARTS
++sert la gestion administrative d’une agence et n’est ouverte qu’aux rôles autorisés
++(`AGENCY_MANAGER` de cette agence, `PLATFORM_ADMIN`). Sans session, le codec renvoie
++UNAUTHENTICATED ; avec une session sans le rôle requis, le **serveur** répond FORBIDDEN.
++Les champs `status`, `capacity` et `remainingSeats` ne sont pas des secrets (GET_DEPART,
++publique, les expose déjà pour un départ connu) : ce qui est protégé est l’**énumération
++en masse** de tous les départs d’une agence, y compris `DEPARTED`, `CANCELLED` et `FULL`.
++**Décision métier à confirmer par M1/M2** : le maintien de deux actions distinctes
++plutôt qu’un drapeau `includeInactive` dans SEARCH_DEPARTS.
+ REGISTER ne crée jamais un rôle admin choisi par l’utilisateur. ADMIN_ASSIGN_MANAGER
+ requiert un administrateur global ; l’affectation d’agence vient du serveur.
+ 
+@@ -60,3 +130,49 @@ requiert un administrateur global ; l’affectation d’agence vient du serveur.
+ Le reçu reste transmis sous forme de données JSON compactes, puis rendu en PDF côté
+ Android. Ni le PDF ni ses fragments ne sont envoyés dans les datagrammes de ce contrat.
+ Une liste trop grande est paginée ; ne pas tronquer silencieusement les octets JSON.
++
++## Budget de page mesuré (26 novembre 2026)
++Mesures réelles du codec (`JsonProtocol.success`, Jackson Core, UTF-8, plafond de
++1200 octets), avec une ligne de recherche complète du contrat v2 : departureId,
++tarifId, agencyId, agencyName, operator, service, origin, destination, departureAt,
++priceXaf, remainingSeats, category (environ 396 octets par ligne).
++
++| Contenu de la réponse | Octets |
++|---|---|
++| page vide (`items: []`) | 106 |
++| 1 ligne de recherche | 501 |
++| 2 lignes | 897 |
++| 2 lignes + cursor de 80 caractères | 1033 |
++| 3 lignes | refusée (RESPONSE_TOO_LARGE) |
++| 4 tarifs d’un même départ (4 lignes) | 2 pages de 2 lignes ; 3 lignes refusées |
++| 1 ligne avec noms et villes longs | 688 |
++| 2 lignes avec noms et villes longs | refusée |
++| GET_DEPART avec 4 tarifs | 929 |
++| LIST_DEPARTS, 3 lignes d’administration | 1065 |
++| LIST_DEPARTS, 3 lignes + cursor de 80 caractères | refusée |
++
++Conséquences contractuelles :
++- **La page utile est de 2 lignes**, pas de 10, pour SEARCH_TRAJETS, SEARCH_DEPARTS et
++  LIST_DEPARTS. `limit` reste borné à 1..10 côté codec (indication du client), mais le
++  serveur remplit la page jusqu’au budget et fixe `nextCursor` en conséquence : il ne
++  tronque jamais les octets d’un élément, il renvoie RESPONSE_TOO_LARGE si un seul
++  élément dépasse le plafond.
++- `limit` est facultatif ; la valeur par défaut serveur est 10 (plafonnée en pratique
++  par le budget d’octets), le maximum accepté par le codec est 10.
++- **Décision retenue** : les résultats restent **plats**, un item par couple
++  `(departureId, tarifId)`. Un départ porteur de plusieurs tarifs **peut être réparti
++  entre plusieurs pages** : c’est accepté et mesuré (4 tarifs d’un même départ ⇒
++  page 1 = couples 1-2, page 2 = couples 3-4). L’alternative « un objet départ par page
++  avec `tariffs[]` » n’est pas retenue pour les listes ; `GET_DEPART` reste la vue
++  atomique d’un départ.
++- Ce que le **serveur (M2)** doit garantir : un ordre total **stable** sur
++  `(departureId, tarifId)`, un curseur **opaque** qui reprend exactement au couple
++  suivant, et **aucun doublon ni aucune perte** entre deux pages. Le codec ne peut pas
++  vérifier ces règles : elles relèvent de B03/B04 et ne sont pas testées par A02.
++- Ce que le **client (M1)** doit faire : **regrouper les items par `departureId`** avant
++  de construire une vue par départ ; un même départ peut apparaître sur deux pages
++  consécutives.
++- Un cursor qui encoderait deux UUID en base64url dépasserait 80 caractères : le serveur
++  doit utiliser un cursor opaque court (référence serveur) ou un encodage compact.
++- L’enveloppe ET le cursor comptent dans les 1200 octets : une page de 2 lignes avec un
++  cursor plein reste à 1033 octets.
+diff --git a/docs/17-bilan-autonome-et-passage-equipe.md b/docs/17-bilan-autonome-et-passage-equipe.md
+index 954e16e..fa8ae4e 100644
+--- a/docs/17-bilan-autonome-et-passage-equipe.md
++++ b/docs/17-bilan-autonome-et-passage-equipe.md
+@@ -6,13 +6,15 @@
+ | Transport et droits | UDP borné, reprises, annulation, isolation utilisateur/agence |
+ | Authentification préparée | Hachage, sessions, login, quotas, validation GPS |
+ | Canal chiffré | DTLS mono-client, certificat et identité DNS validés |
+-| Contrat de messages | Codec JSON strict, payloads de 20 actions, réponses corrélées |
++| Contrat de messages | Codec JSON strict, payloads de 26 actions (contrat v2 agences), réponses corrélées |
+ | Test d’assemblage | DTLS → JSON → login → session → accès autorisé/refusé → logout |
+ | Garde-fous Git | Contrôle des exclusions de secrets, clés et caches ; tests négatifs |
+ | Vérification reproductible | Une commande Python, CI Linux et Windows sur JDK 17 |
+ | Preuve utilisateur | Tests et démo DTLS réussis sur Windows, document 15 |
+ 
+-76 scénarios Java (38 socle + 12 DTLS + 20 JSON + 6 intégration) et 6 tests du garde-fou.
++101 scénarios Java (38 socle + 12 DTLS + 43 JSON + 8 intégration) et 6 tests du garde-fou.
++Les totaux sont comptés depuis la ligne `ALL PASS: N …` de chaque suite par
++`scripts/verify_all.py` ; aucune suite ne peut être comptée deux fois.
+ Les workflows peuvent réexécuter les mêmes scénarios ; ne pas compter ces répétitions
+ comme de nouveaux tests uniques. Le nombre seul ne prouve pas l’absence de vulnérabilité.
+ 
+diff --git a/docs/integration/contrat-mobile-backend.md b/docs/integration/contrat-mobile-backend.md
+index 9402545..efab4a7 100644
+--- a/docs/integration/contrat-mobile-backend.md
++++ b/docs/integration/contrat-mobile-backend.md
+@@ -1,5 +1,8 @@
+ # Contrat d'integration mobile - backend
+-Version 2.0 — 18 novembre 2026. Ce document est la reference pour M1 (mobile) et M2 (backend).
++Version 2.1 — 26 novembre 2026. Ce document est la reference pour M1 (mobile) et M2 (backend).
++Alignement A02 (`JsonProtocol`) : `requestId` reste dans l'enveloppe uniquement, les items
++portent `departureId` **et** `tarifId`, `LIST_DEPARTS` est privee, `GET_DEPART` renvoie
++`tariffs[]`, `time` est strictement `HH:MM:SS`, la page utile mesuree est de 2 items.
+ 
+ ## Actions du protocole JSON v2 (a ajouter au contrat v1 existant)
+ 
+@@ -8,16 +11,35 @@ Version 2.0 — 18 novembre 2026. Ce document est la reference pour M1 (mobile)
+ #### SEARCH_TRAJETS (nouvelle)
+ - **Authentification** : publique
+ - **Payload** : `{ "originCity": string(1..80), "destCity": string(1..80), "date": string(10) ISO date (optional), "cursor": string|null, "limit": int(1..10) }`
+-- **Reponse data** : `{ "items": [ { "departureId": string, "agencyId": string, "agencyName": string, "operator": string, "service": string, "origin": string, "destination": string, "departureAt": string(ISO 8601), "priceXaf": int, "remainingSeats": int, "category": string } ], "nextCursor": string|null }`
++- **Reponse data** : `{ "items": [ { "departureId": string, "tarifId": string, "agencyId": string, "agencyName": string, "operator": string, "service": string, "origin": string, "destination": string, "departureAt": string(ISO 8601), "priceXaf": int, "remainingSeats": int, "category": string } ], "nextCursor": string|null }`
++  - **Un item par couple (departureId, tarifId)** : un depart avec deux tarifs produit deux items distincts, chacun avec son `tarifId`. Le client ne peut pas reserver sans ce `tarifId`.
+ - **Codes d'erreur** : `BAD_REQUEST` (champs invalides), `NOT_FOUND` (pas de trajet)
+ - **Idempotence** : aucune (recherche)
+-- **Limites** : max 10 items par page ; si la page depasse 1200 octets, reducer `limit`
++- **Limites** : `limit` est facultatif (defaut serveur 10, maximum accepte 10) mais la **page utile mesuree est de 2 items** : une ligne complete pese environ 396 octets, deux lignes 897 octets, trois lignes depassent 1200 octets. Le serveur remplit la page jusqu'au budget et renvoie `nextCursor` ; il ne tronque jamais un item.
++- **Depart a plusieurs tarifs** : les tarifs d'un meme depart peuvent etre **repartis entre plusieurs pages** (4 tarifs = deux pages de deux couples). Le client doit **regrouper les items par `departureId`** pour construire une vue par depart ; il ne suppose jamais qu'un depart tient dans une seule page.
+ 
+ #### SEARCH_DEPARTS (nouvelle)
+ - **Authentification** : publique
+ - **Payload** : `{ "agencyId": string(1..64), "date": string(10) (optional), "cursor": string|null, "limit": int(1..10) }`
+-- **Reponse data** : meme structure que SEARCH_TRAJETS mais filtre par agence
++- **Reponse data** : meme structure que SEARCH_TRAJETS (avec `tarifId`) mais filtre par agence
+ - **Codes d'erreur** : `BAD_REQUEST`, `NOT_FOUND`
++- **Acces** : publique, uniquement des departs `OPEN` et actifs (regle serveur)
++- **Limites** : meme budget de page que SEARCH_TRAJETS (2 items mesures) ; meme regle de regroupement par `departureId` cote client
++
++#### LIST_DEPARTS (nouvelle, privee)
++- **Authentification** : session obligatoire. Roles autorises : `AGENCY_MANAGER` pour **sa propre** agence, `PLATFORM_ADMIN`. Le codec exige un token (sans token : `UNAUTHENTICATED`) ; c'est le **serveur** qui verifie le role et l'appartenance de l'agence, et repond `FORBIDDEN` sinon. Le handler de test en memoire reproduit ce refus, pas un routeur de production.
++- **Payload** : `{ "agencyId": string(1..64), "date": string(10) (optional), "cursor": string|null, "limit": int(1..10) }` (meme forme que SEARCH_DEPARTS). `agencyId` est **obligatoire** : A02 ne couvre pas la consultation inter-agences d'un `PLATFORM_ADMIN` ; cette portee reste a decider si le besoin apparait.
++- **Reponse data** : `{ "items": [ { "departureId": string, "agencyId": string, "trajetId": string, "service": string, "origin": string, "destination": string, "departureAt": string(ISO 8601), "departureDate": string(10), "departureTime": string(8), "capacity": int, "remainingSeats": int, "status": "OPEN"|"DEPARTED"|"CANCELLED"|"FULL" } ], "nextCursor": string|null }`
++- **Codes d'erreur** : `UNAUTHENTICATED`, `FORBIDDEN`, `BAD_REQUEST`, `NOT_FOUND`
++- **Pourquoi une action separee** : c'est une question de **permissions et de besoin d'administration**, pas de donnees sensibles. SEARCH_DEPARTS est ouverte a tous et ne liste que les departs `OPEN` ; LIST_DEPARTS sert la gestion d'agence (tous les statuts, capacite, places, annulations) et exige un role autorise. Les champs `status`/`capacity`/`remainingSeats` ne sont pas secrets en eux-memes (`GET_DEPART` public les expose pour un depart connu) : ce qui est protege, c'est l'enumeration en masse de tous les departs d'une agence. Meme forme de payload, droits differents, verifie par les tests `list departs is private while search departs is public` et les deux etapes DTLS ajoutees.
++- **Decision metier a confirmer par M1/M2** : maintenir deux actions plutot qu'un drapeau `includeInactive` dans SEARCH_DEPARTS.
++
++#### GET_DEPART (nouvelle)
++- **Authentification** : publique
++- **Payload** : `{ "departureId": string(1..64) }`
++- **Reponse data** : `{ "departure": { "departureId": string, "agencyId": string, "agencyName": string, "operator": string, "service": string, "origin": string, "destination": string, "departureDate": string(10), "departureTime": string(8), "departureAt": string(ISO 8601), "capacity": int, "remainingSeats": int, "status": string, "tariffs": [ { "tarifId": string, "category": "STANDARD"|"VIP"|"AFFAIRE"|"TOURISTE", "priceXaf": int, "remainingSeats": int } ] } }`
++- **Codes d'erreur** : `BAD_REQUEST`, `NOT_FOUND`
++- **Limites** : un depart avec 4 tarifs mesure 929 octets (tient dans une reponse) ; ecran de detail a preferer pour les departs a 3 tarifs et plus, qui ne tiennent pas sur une page de liste.
+ 
+ #### SEARCH_AGENCIES (existante, a completer)
+ - **Authentification** : publique
+@@ -34,9 +56,10 @@ Version 2.0 — 18 novembre 2026. Ce document est la reference pour M1 (mobile)
+ 
+ #### CREATE_BOOKING (existante, a adapter)
+ - **Authentification** : session voyageur (obligatoire)
+-- **Payload v2** : `{ "departureId": string(1..64), "tarifId": string(1..64), "requestId": string(UUID) }`
+-  - `requestId` dans le payload pour l'idempotence serveur
+-  - Pas de `priceXaf` ni de `departureAt` dans le payload : le serveur utilise les valeurs de la BDD
++- **Payload v2** : `{ "departureId": string(1..64), "tarifId": string(1..64) }`
++  - **Aucun `requestId` dans le payload** : l'identifiant d'idempotence est celui de l'enveloppe (`requestId`, UUID canonique), seule source de verite ; un `requestId` dans le payload est refuse comme champ non prevu
++  - Pas de `priceXaf`, `departureAt` ni `offerId` dans le payload : le serveur utilise les valeurs du depart et du tarif en BDD
++  - **Appartenance obligatoire** : le serveur verifie `tarif.depart_id = departureId` **dans la transaction de reservation** ; un `tarifId` appartenant a un autre depart est refuse en `NOT_FOUND` avant tout calcul de prix ou de place (responsabilite M2 / B04)
+ - **Reponse data** : `{ "booking": { "id": string, "reference": string(16), "departureId": string, "tarifId": string, "priceXaf": int, "departureAt": string, "status": "CONFIRMED", "createdAt": string } }`
+ - **Codes d'erreur** : `UNAUTHENTICATED`, `FORBIDDEN` (pas voyageur), `NOT_FOUND` (depart inconnu), `NO_CAPACITY`, `ALREADY_DEPARTED`, `REQUEST_ID_CONFLICT` (meme UUID, contenu different), `BAD_REQUEST`
+ - **Ssemantique de retransmission** : meme `requestId` + meme payload = rejeu du resultat stocke (pas de double reservation)
+@@ -71,11 +94,14 @@ Version 2.0 — 18 novembre 2026. Ce document est la reference pour M1 (mobile)
+ #### ADMIN_CREATE_DEPART (nouvelle)
+ - **Authentification** : session `AGENCY_MANAGER` (son agence) ou `PLATFORM_ADMIN`
+ - **Payload** : `{ "agencyId": string, "trajetId": string, "service": string, "date": string(10), "time": string(8), "capacity": int(1..500) }`
++  - `time` est strictement `HH:MM:SS` : 8 caracteres exactement, heures `00`..`23`, minutes et secondes `00`..`59`. `7:30:00`, `07:30`, `07:30:00.5`, `24:00:00` et `07:30:60` sont refuses en `BAD_REQUEST`
++  - Le serveur initialise `places_dispo = capacity` a la creation (le modele declare `places_dispo DEFAULT 0` : M2 doit l'expliciter, sinon un depart cree est invendable)
+ - **Reponse data** : `{ "departureId": string }`
+ 
+ #### ADMIN_UPDATE_DEPART (nouvelle)
+ - **Authentification** : idem
+ - **Payload** : `{ "departureId": string, "date": string(optional), "time": string(optional), "capacity": int(optional) }`
++  - Au moins un champ modifiable est exige en plus de `departureId` ; `time` suit la meme regle stricte `HH:MM:SS`
+ - **Reponse data** : `{ "departure": {...} }`
+ 
+ #### ADMIN_LIST_BOOKINGS (existante, a adapter)
+@@ -88,7 +114,47 @@ Version 2.0 — 18 novembre 2026. Ce document est la reference pour M1 (mobile)
+ - `requestId` est un UUID canonique minuscule
+ - `sessionToken` est un token de 43 caracteres (base64url sans padding)
+ - Les actions publiques n'ont pas besoin de `sessionToken`
+-- Les actions privees rejettent `BAD_REQUEST` si le token est absent
++- Les actions privees sans `sessionToken` sont refusees en `UNAUTHENTICATED` (rejeter en `BAD_REQUEST` un token de forme invalide)
+ - Les actions admin rejettent `FORBIDDEN` si le role ne suffit pas
+ - L'identite vient toujours de la session serveur, jamais du JSON
+ - Les dates sont en UTC ISO 8601 dans les echanges ; affichees en Africa/Douala a l'ecran
++- `departureAt` (Instant ISO UTC) fait foi ; `departureDate`/`departureTime` sont les valeurs locales de la base, pour l'affichage et l'edition administrateur
++- Champs obligatoires : ni absents, ni `null`, ni d'un autre type (`BAD_REQUEST`) ; champs optionnels : **omis** et jamais envoyes a `null`
++- Seule exception : `cursor` accepte `null` (premiere page) ou une chaine 1..80
++- `sessionToken: null` vaut absence : accepte pour une action publique, refuse en `UNAUTHENTICATED` pour une action privee
++- Les actions `SEARCH_OFFERS`, `GET_OFFER` et `ADMIN_*_OFFER` appartiennent au modele « offre » v1, conserve pour compatibilite ; le MVP agences utilise la chaine trajet → depart → tarif
++
++## Tarifs : mecanisme prevu (A02 ne cree aucune action)
++- **Ce qui existe** : la table `tarif` du modele (`depart_id`, `categorie`, `prix_xaf`, unicite `(depart_id, categorie)`, 4 categories au maximum) ; le codec valide `tarifId` et refuse tout prix client. Aucune action de protocole ne cree, modifie ou supprime un tarif.
++- **Ce qui est prevu au MVP** : creation par la migration et le seed de demonstration (`database/`, responsabilite M2 / A01).
++- **Ce qui reste a attribuer** : l'administration des tarifs en cours de projet (apres le seed) n'est affectee a personne dans le backlog. Elle relevera d'un SQL d'exploitation M2 ou d'une action de protocole ulterieure ; cette attribution n'est pas tranchee dans A02.
++
++## Responsabilites serveur (M2) issues de A02
++1. Verifier `tarif.depart_id = departureId` dans la transaction de reservation (`NOT_FOUND` sinon).
++2. Pagination stable, ordonnee sur `(departureId, tarifId)`, curseur opaque, sans doublon ni perte, meme quand les tarifs d'un depart sont repartis sur deux pages.
++3. Reduire la page au budget de 1200 octets (2 items mesures) sans jamais tronquer un item ; `RESPONSE_TOO_LARGE` si un item seul depasse.
++4. Controler les roles de `LIST_DEPARTS` (`AGENCY_MANAGER` de son agence, `PLATFORM_ADMIN`) et repondre `FORBIDDEN`.
++5. Initialiser `places_dispo = capacity` a la creation d'un depart.
++
++## Budget de page mesure (26 novembre 2026)
++Mesures reelles avec le codec livre (`JsonProtocol.success`, plafond 1200 octets, UTF-8) :
++
++| Contenu | Octets |
++|---|---|
++| page vide | 106 |
++| 1 ligne de recherche complete | 501 |
++| 2 lignes | 897 |
++| 2 lignes + cursor de 80 caracteres | 1033 |
++| 3 lignes | refusee (`RESPONSE_TOO_LARGE`) |
++| 1 ligne avec noms et villes longs | 688 |
++| 2 lignes avec noms et villes longs | refusee |
++| GET_DEPART avec 4 tarifs | 929 |
++| LIST_DEPARTS, 3 lignes d'administration | 1065 |
++| LIST_DEPARTS, 3 lignes + cursor de 80 caracteres | refusee |
++
++Regles qui en decoulent :
++1. La page utile des listes de departs est de **2 items** (et non 10). `limit` reste une indication cliente bornee a 1..10 ; le serveur remplit la page jusqu'au budget d'octets, ne tronque jamais un item et renvoie `RESPONSE_TOO_LARGE` si un seul item depasse le plafond.
++2. **Decision retenue** : les resultats restent plats, un item par couple `(departureId, tarifId)`. Un depart a 3 tarifs ou plus ne tient pas sur une page (3 × 396 octets + enveloppe > 1200) : ses tarifs sont **repartis entre plusieurs pages** (4 tarifs = 2 pages de 2 couples). L'alternative « un objet depart par page avec `tariffs[]` » n'est pas retenue pour les listes ; `GET_DEPART` reste la vue atomique d'un depart.
++3. Le serveur doit garantir un ordre total **stable** sur `(departureId, tarifId)`, un curseur **opaque** reprenant exactement au couple suivant, et **aucun doublon ni aucune perte** entre deux pages. Le client regroupe par `departureId`. Ces regles ne sont pas verifiables par le codec et ne sont pas testees par A02 (aucun serveur n'existe).
++4. Un cursor qui encoderait deux UUID en base64url depasserait 80 caracteres : le serveur doit utiliser un cursor opaque court ou un encodage compact.
++5. L'enveloppe et le cursor comptent dans les 1200 octets.
+diff --git a/docs/product/parcours-utilisateur.md b/docs/product/parcours-utilisateur.md
+index aeb8fa1..88278a5 100644
+--- a/docs/product/parcours-utilisateur.md
++++ b/docs/product/parcours-utilisateur.md
+@@ -38,7 +38,7 @@ Version 2.0 — 18 novembre 2026.
+ 
+ ### 2. Résultats de recherche
+ **Entrées reçues** : ville départ, ville destination, date optionnelle.
+-**Appel API** : `SEARCH_OFFERS` (contrat v1) ou `SEARCH_TRAJETS` (nouvelle action à ajouter).
++**Appel API** : `SEARCH_TRAJETS` (publique ; un item par couple `départ/tarif`, à regrouper par `departureId` pour l'affichage par départ).
+ 
+ **Affiche** :
+ - Liste paginée des départs : agence, heure, catégorie, prix, places restantes
+@@ -77,7 +77,7 @@ Version 2.0 — 18 novembre 2026.
+ ---
+ 
+ ### 5. Réservation
+-**Appel API** : `CREATE_BOOKING` (contrat v1) avec `requestId` UUID persisté.
++**Appel API** : `CREATE_BOOKING` avec `departureId` + `tarifId` ; le `requestId` d'idempotence est celui de l'**enveloppe** (jamais un champ du payload), conservé jusqu'à la réponse.
+ 
+ **Affiche** :
+ - Récapitulatif : agence, trajet, heure, prix, catégorie
+diff --git a/protocol/README.md b/protocol/README.md
+index a612416..04df4c6 100644
+--- a/protocol/README.md
++++ b/protocol/README.md
+@@ -12,9 +12,14 @@ Depuis la racine avec Java 17 et Python :
+ python protocol/scripts/test.py
+ ```
+ Cette commande vérifie les dépendances verrouillées, exécute les 12 tests DTLS,
+-puis les 20 tests JSON et les 6 étapes d’intégration sécurisée. Jackson Core est
+-verrouillé dans dependency.lock.json ; environ 0,6 Mo s’ajoute au cache DTLS existant.
+-Les jars téléchargés sont ignorés par Git.
++puis les 43 tests JSON et les 8 étapes d’intégration sécurisée, soit 63 scénarios
++(12 + 43 + 8). Jackson Core est verrouillé dans dependency.lock.json ; environ 0,6 Mo
++s’ajoute au cache DTLS existant. Les jars téléchargés sont ignorés par Git.
++
++`python scripts/verify_all.py` ajoute les 38 scénarios de `common/` (17 + 21) et les
++6 tests garde-fou. Les totaux sont désormais comptés à partir de la ligne
++`ALL PASS: N …` de chaque suite : aucun total n’est écrit en dur, et une suite
++lancée deux fois interrompt la commande au lieu de compter deux fois.
+ 
+ ## Utiliser le codec
+ ```java
+@@ -23,12 +28,34 @@ byte[] request = JsonProtocol.request(id, JsonProtocol.Action.PING, null, Map.of
+ byte[] reply = channel.exchange(id, request, JsonProtocol::matches);
+ JsonProtocol.Response response = JsonProtocol.decodeResponse(reply);
+ ```
+-Le même id ET les mêmes octets doivent être réutilisés après une réponse perdue.
++Le même id ET les mêmes octets doivent être réutilisés après une réponse perdue ;
++le `requestId` d’idempotence est uniquement celui de l’enveloppe, aucun payload ne
++le répète (`CREATE_BOOKING` n’accepte que `departureId` et `tarifId`).
+ Le matcher accepte aussi les réponses d’erreur valides : FORBIDDEN n’est pas un timeout.
+ `getBody()` d’une réponse réussie expose les données à valider selon l’action métier.
+ Le codec garantit la forme de l’enveloppe, pas le contenu métier de toutes les réponses.
+ Utiliser des vues texte normales et une validation d’affichage ; ce n’est pas un filtre HTML.
+ 
++## Budget de page mesuré
++Une ligne de recherche complète du contrat v2 pèse environ 396 octets : deux lignes
++mesurent 897 octets, trois dépassent le plafond de 1200 octets. La page utile est donc
++de 2 items (1033 octets avec un cursor de 80 caractères), et non de 10. Les tests
++`ten full search rows can never fit one reply`, `two full search rows fit and a third
++does not` et `three tariffs of one departure exceed the reply budget` verrouillent cette
++mesure. Détail et tableau complet : [docs/16](../docs/16-contrat-json-executable.md).
++
++Les résultats restent **plats** : un item par couple `(departureId, tarifId)`. Un départ
++porteur de plusieurs tarifs **peut donc être réparti entre plusieurs pages** (4 tarifs =
++deux pages de deux couples). Ce qui est exigé du serveur est un ordre total stable, un
++curseur opaque reprenant au couple suivant, et l’absence de doublon comme de perte ; le
++client regroupe par `departureId`. `GET_DEPART` reste la vue atomique d’un départ.
++
++Le test `four tariffs split at pair boundaries keep every pair in order` vérifie
++seulement que la **représentation** supporte ce découpage sans perte ni doublon : il ne
++teste ni serveur ni curseur, qui n’existent pas encore. Le test
++`documented request examples decode with the real codec` décode chaque exemple de
++`request-examples.json` avec le codec réel, pour éviter une dérive silencieuse.
++
+ ## Portée du test sécurisé
+ SecureJsonFlowTests est un **handler de test en mémoire** : compte fictif, repository
+ fictif et réservation appartenant à autrui simulée par une référence fixe. Il démontre
+diff --git a/protocol/request-examples.json b/protocol/request-examples.json
+index 1352155..ad84e5a 100644
+--- a/protocol/request-examples.json
++++ b/protocol/request-examples.json
+@@ -28,5 +28,83 @@
+       "cursor": null,
+       "limit": 5
+     }
++  },
++  {
++    "v": 1,
++    "requestId": "1c4f8a2e-6b3d-4c7a-9f10-2d5e8b6a4c31",
++    "action": "SEARCH_TRAJETS",
++    "payload": {
++      "originCity": "Yaoundé",
++      "destCity": "Douala",
++      "date": "2026-12-10",
++      "limit": 5
++    }
++  },
++  {
++    "v": 1,
++    "requestId": "7b2d9c41-3e8f-4a5b-8c6d-0e1f2a3b4c5d",
++    "action": "SEARCH_DEPARTS",
++    "payload": {
++      "agencyId": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d51",
++      "date": "2026-12-10",
++      "cursor": null,
++      "limit": 5
++    }
++  },
++  {
++    "v": 1,
++    "requestId": "0a9b8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d",
++    "action": "GET_DEPART",
++    "payload": {
++      "departureId": "d3f1c2a4-8b1e-4f6a-9c2d-1e5b7a9c0d31"
++    }
++  },
++  {
++    "v": 1,
++    "requestId": "5d6e7f80-9a1b-4c2d-8e3f-4a5b6c7d8e9f",
++    "action": "CREATE_BOOKING",
++    "sessionToken": "gnDgX0VxEXtLmQw8F6bYvJ3sT5rP2cK9aZ1uN4hM7oQ",
++    "payload": {
++      "departureId": "d3f1c2a4-8b1e-4f6a-9c2d-1e5b7a9c0d31",
++      "tarifId": "7a2b9c10-4d5e-4f60-8a7b-2c3d4e5f6a70"
++    }
++  },
++  {
++    "v": 1,
++    "requestId": "9f0e1d2c-3b4a-4596-8788-99aabbccddee",
++    "action": "LIST_DEPARTS",
++    "sessionToken": "gnDgX0VxEXtLmQw8F6bYvJ3sT5rP2cK9aZ1uN4hM7oQ",
++    "payload": {
++      "agencyId": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d51",
++      "date": "2026-12-10",
++      "cursor": null,
++      "limit": 10
++    }
++  },
++  {
++    "v": 1,
++    "requestId": "2e3f4a5b-6c7d-4e8f-9a0b-1c2d3e4f5a6b",
++    "action": "ADMIN_CREATE_DEPART",
++    "sessionToken": "gnDgX0VxEXtLmQw8F6bYvJ3sT5rP2cK9aZ1uN4hM7oQ",
++    "payload": {
++      "agencyId": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d51",
++      "trajetId": "9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a",
++      "service": "BUS",
++      "date": "2026-12-12",
++      "time": "06:15:00",
++      "capacity": 60
++    }
++  },
++  {
++    "v": 1,
++    "requestId": "3f4a5b6c-7d8e-4f9a-8b0c-1d2e3f4a5b6c",
++    "action": "ADMIN_UPDATE_DEPART",
++    "sessionToken": "gnDgX0VxEXtLmQw8F6bYvJ3sT5rP2cK9aZ1uN4hM7oQ",
++    "payload": {
++      "departureId": "d3f1c2a4-8b1e-4f6a-9c2d-1e5b7a9c0d31",
++      "date": "2026-12-13",
++      "time": "07:00:00",
++      "capacity": 80
++    }
+   }
+ ]
+diff --git a/protocol/src/main/java/cm/allgo/protocol/JsonProtocol.java b/protocol/src/main/java/cm/allgo/protocol/JsonProtocol.java
+index df741cb..3ee932e 100644
+--- a/protocol/src/main/java/cm/allgo/protocol/JsonProtocol.java
++++ b/protocol/src/main/java/cm/allgo/protocol/JsonProtocol.java
+@@ -13,7 +13,8 @@ public final class JsonProtocol {
+         PING, REGISTER, LOGIN, LOGOUT, SEARCH_OFFERS, GET_OFFER, CREATE_BOOKING,
+         GET_REQUEST_STATUS, LIST_MY_BOOKINGS, CANCEL_BOOKING, ADMIN_CREATE_OFFER,
+         ADMIN_UPDATE_OFFER, ADMIN_DISABLE_OFFER, ADMIN_LIST_BOOKINGS, SEARCH_AGENCIES,
+-        GET_AGENCY, GET_BOOKING_RECEIPT, ADMIN_CREATE_AGENCY, ADMIN_UPDATE_AGENCY, ADMIN_ASSIGN_MANAGER
++        GET_AGENCY, GET_BOOKING_RECEIPT, ADMIN_CREATE_AGENCY, ADMIN_UPDATE_AGENCY, ADMIN_ASSIGN_MANAGER,
++        SEARCH_TRAJETS, SEARCH_DEPARTS, GET_DEPART, LIST_DEPARTS, ADMIN_CREATE_DEPART, ADMIN_UPDATE_DEPART
+     }
+     public enum ErrorCode {
+         BAD_REQUEST, UNSUPPORTED_VERSION, UNKNOWN_ACTION, UNAUTHENTICATED, FORBIDDEN,
+@@ -115,7 +116,8 @@ public final class JsonProtocol {
+     }
+     public static boolean requiresSession(Action action){
+         return !EnumSet.of(Action.PING,Action.REGISTER,Action.LOGIN,Action.SEARCH_OFFERS,
+-            Action.GET_OFFER,Action.SEARCH_AGENCIES,Action.GET_AGENCY).contains(action);
++            Action.GET_OFFER,Action.SEARCH_AGENCIES,Action.GET_AGENCY,
++            Action.SEARCH_TRAJETS,Action.SEARCH_DEPARTS,Action.GET_DEPART).contains(action);
+     }
+     private static void validatePayload(Action action,Map<String,Object> p)throws ProtocolException{
+         switch(action){
+@@ -123,7 +125,14 @@ public final class JsonProtocol {
+             case REGISTER:fields(p,"email password displayName","");break;
+             case LOGIN:fields(p,"email password","");break;
+             case SEARCH_OFFERS:fields(p,"mode origin destination date","agencyId cursor limit");break;
+-            case GET_OFFER:case CREATE_BOOKING:case ADMIN_DISABLE_OFFER:fields(p,"offerId","");break;
++            case GET_OFFER:case ADMIN_DISABLE_OFFER:fields(p,"offerId","");break;
++            case CREATE_BOOKING:fields(p,"departureId tarifId","");break;
++            case SEARCH_TRAJETS:fields(p,"originCity destCity","date cursor limit");break;
++            case SEARCH_DEPARTS:case LIST_DEPARTS:fields(p,"agencyId","date cursor limit");break;
++            case GET_DEPART:fields(p,"departureId","");break;
++            case ADMIN_CREATE_DEPART:fields(p,"agencyId trajetId service date time capacity","");break;
++            case ADMIN_UPDATE_DEPART:
++                fields(p,"departureId","date time capacity");if(p.size()<2)throw bad();break;
+             case GET_REQUEST_STATUS:fields(p,"originalRequestId","");break;
+             case LIST_MY_BOOKINGS:case ADMIN_LIST_BOOKINGS:fields(p,"","cursor limit");break;
+             case CANCEL_BOOKING:case GET_BOOKING_RECEIPT:fields(p,"bookingId","");break;
+@@ -146,7 +155,9 @@ public final class JsonProtocol {
+             String key=field.getKey();Object value=field.getValue();
+             switch(key){
+                 case "offerId":case "bookingId":case "agencyId":case "userId":
++                case "departureId":case "tarifId":case "trajetId":
+                     if(!string(value,1,64).matches("[A-Za-z0-9][A-Za-z0-9_-]{0,63}"))throw bad();break;
++                case "originCity":case "destCity":string(value,1,80);break;
+                 case "originalRequestId":uuid(value);break;
+                 case "email":if(!string(value,3,254).matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))throw bad();break;
+                 case "password":string(value,action==Action.REGISTER?12:1,128);break;
+@@ -162,6 +173,12 @@ public final class JsonProtocol {
+                 case "active":if(!(value instanceof Boolean))throw bad();break;
+                 case "date":try{LocalDate.parse(string(value,10,10));}catch(DateTimeException invalid){throw bad();}break;
+                 case "departureAt":try{Instant.parse(string(value,20,30));}catch(DateTimeException invalid){throw bad();}break;
++                case "time":{
++                    String clock=string(value,8,8);
++                    if(!clock.matches("([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]"))throw bad();
++                    try{LocalTime.parse(clock);}catch(DateTimeException invalid){throw bad();}
++                    break;
++                }
+                 case "mode":case "service":if(!words("BUS MOTO TAXI TRAIN AVION").contains(string(value,1,10)))throw bad();break;
+                 case "lat":case "lon":case "latitude":case "longitude":if(!(value instanceof Number))throw bad();break;
+                 default:throw bad();
+diff --git a/protocol/src/test/java/cm/allgo/dtls/SecureJsonFlowTests.java b/protocol/src/test/java/cm/allgo/dtls/SecureJsonFlowTests.java
+index bd76c0a..642c1fc 100644
+--- a/protocol/src/test/java/cm/allgo/dtls/SecureJsonFlowTests.java
++++ b/protocol/src/test/java/cm/allgo/dtls/SecureJsonFlowTests.java
+@@ -22,7 +22,7 @@ public class SecureJsonFlowTests {
+             LoginService login=new LoginService(email->email.equals("alice@example.com")
+                 ?Optional.of(new LoginService.Account(fixture,alice,true)):Optional.empty(),sessions);
+             try(DtlsIntegrationTests.Server server=new DtlsIntegrationTests.Server(serverIdentity,channel->{
+-                for(int i=0;i<6;i++){
++                for(int i=0;i<8;i++){
+                     byte[] input=channel.receive(5000);if(input==null)throw new AssertionError("missing request");
+                     Request request=JsonProtocol.decodeRequest(input);byte[] response;
+                     if(request.getAction()==Action.LOGIN){
+@@ -33,10 +33,14 @@ public class SecureJsonFlowTests {
+                         if(result.getStatus()!=LoginService.Status.SUCCESS)throw new AssertionError("fixture login");
+                         SessionStore.Grant grant=result.getGrant().orElseThrow();
+                         response=JsonProtocol.success(request.getId(),Map.of("sessionToken",grant.getToken(),"expiresAt",grant.getExpiresAt().toString()));
++                    }else if(!JsonProtocol.requiresSession(request.getAction())){
++                        Map<String,Object> data=new LinkedHashMap<>();
++                        data.put("items",List.of());data.put("nextCursor",null);
++                        response=JsonProtocol.success(request.getId(),data);
+                     }else{
+                         Optional<AccessPolicy.Principal> principal=sessions.find(request.getToken());
+                         if(principal.isEmpty())response=JsonProtocol.error(request.getId(),ErrorCode.UNAUTHENTICATED,"Session invalide");
+-                        else if(request.getAction()==Action.ADMIN_LIST_BOOKINGS&&!AccessPolicy.canManageAgenciesAndRoles(principal.get()))
++                        else if((request.getAction()==Action.ADMIN_LIST_BOOKINGS||request.getAction()==Action.LIST_DEPARTS)&&!AccessPolicy.canManageAgenciesAndRoles(principal.get()))
+                             response=JsonProtocol.error(request.getId(),ErrorCode.FORBIDDEN,"Accès refusé");
+                         else if(request.getAction()==Action.GET_BOOKING_RECEIPT&&!AccessPolicy.canReadBooking(principal.get(),"bob","agency-B"))
+                             response=JsonProtocol.error(request.getId(),ErrorCode.FORBIDDEN,"Accès refusé");
+@@ -55,6 +59,9 @@ public class SecureJsonFlowTests {
+                 check(!admin.isOk()&&admin.getBody().get("code").equals("FORBIDDEN"),"traveler admin request refused over DTLS");
+                 Response receipt=call(client,Action.GET_BOOKING_RECEIPT,token,Map.of("bookingId","booking-bob"));
+                 check(!receipt.isOk()&&receipt.getBody().get("code").equals("FORBIDDEN"),"foreign receipt refused over DTLS");
++                check(call(client,Action.SEARCH_DEPARTS,null,Map.of("agencyId","agency-A")).isOk(),"public depart search answers without a session");
++                Response listing=call(client,Action.LIST_DEPARTS,token,Map.of("agencyId","agency-A"));
++                check(!listing.isOk()&&listing.getBody().get("code").equals("FORBIDDEN"),"traveler administrative listing refused over DTLS");
+                 check(call(client,Action.LOGOUT,token,Map.of()).isOk(),"logout revokes session over DTLS");
+                 Response afterLogout=call(client,Action.LIST_MY_BOOKINGS,token,Map.of());
+                 check(!afterLogout.isOk()&&afterLogout.getBody().get("code").equals("UNAUTHENTICATED"),"revoked session denied over DTLS");
+diff --git a/protocol/src/test/java/cm/allgo/protocol/ProtocolTests.java b/protocol/src/test/java/cm/allgo/protocol/ProtocolTests.java
+index 1369fe5..4cd8b0f 100644
+--- a/protocol/src/test/java/cm/allgo/protocol/ProtocolTests.java
++++ b/protocol/src/test/java/cm/allgo/protocol/ProtocolTests.java
+@@ -1,6 +1,8 @@
+ package cm.allgo.protocol;
++import com.fasterxml.jackson.core.*;
+ import java.io.*;
+ import java.nio.charset.StandardCharsets;
++import java.nio.file.*;
+ import java.util.*;
+ import cm.allgo.protocol.JsonProtocol.*;
+ 
+@@ -13,6 +15,49 @@ public class ProtocolTests {
+     static void test(String name,Test body)throws Exception{body.run();passed++;System.out.println("PASS "+name);}
+     static String envelope(String action,String payload){return "{\"v\":1,\"requestId\":\""+ID+"\",\"action\":\""+action+"\",\"sessionToken\":\""+TOKEN+"\",\"payload\":"+payload+"}";}
+     static void reject(String input)throws Exception{try{JsonProtocol.decodeRequest(bytes(input));throw new AssertionError("accepted invalid input");}catch(ProtocolException expected){check(!expected.getMessage().contains(TOKEN),"input leaked");}}
++    // Realistic search row: the twelve fields of the v2 contract, one row per departure/tariff pair.
++    static Map<String,Object> row(String departureId,int tariffIndex,boolean longValues){
++        Map<String,Object> m=new LinkedHashMap<>();
++        m.put("departureId",departureId);
++        m.put("tarifId","7a2b9c10-4d5e-4f60-8a7b-2c3d4e5f6a7"+tariffIndex);
++        m.put("agencyId","b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d51");
++        m.put("agencyName",longValues?"Agence de voyages interurbains Express du Cameroun Douala Bonaberi _DEMO":"Agence Voyages Express Douala");
++        m.put("operator",longValues?"Transport interurbain Express du Cameroun SARL _DEMO _DEMO _DEMO":"Transport Express du Cameroun");
++        m.put("service","BUS");
++        m.put("origin",longValues?"Yaounde-Etoa-Mefou-Assi-Ekounou-Yaounde-Centre-Totalite-Ville":"Yaoundé");
++        m.put("destination",longValues?"Douala-Bonaberi-Njombe-Akwa-Bassa-Bepanda-Totalite-Ville":"Douala");
++        m.put("departureAt","2026-12-10T07:30:00Z");
++        m.put("priceXaf",6000+tariffIndex);
++        m.put("remainingSeats",20);
++        m.put("category","STANDARD");
++        return m;
++    }
++    static Map<String,Object> page(List<Object> items,String cursor){
++        Map<String,Object> data=new LinkedHashMap<>();data.put("items",items);data.put("nextCursor",cursor);return data;
++    }
++    static Map<String,Object> page(int count,boolean longValues,String cursor){
++        List<Object> items=new ArrayList<>();
++        for(int i=0;i<count;i++)items.add(row("d3f1c2a4-8b1e-4f6a-9c2d-1e5b7a9c0d3"+i,i,longValues));
++        return page(items,cursor);
++    }
++    static List<Object> rows(String departureId,int tariffs,boolean longValues){
++        List<Object> items=new ArrayList<>();
++        for(int i=0;i<tariffs;i++)items.add(row(departureId,i,longValues));
++        return items;
++    }
++    static Map<String,Object> tariffGroup(String departureId,int tariffs,boolean longValues){
++        return page(rows(departureId,tariffs,longValues),null);
++    }
++    static int replySize(Map<String,Object> data)throws Exception{return JsonProtocol.success(ID,data).length;}
++    static void tooLarge(Map<String,Object> data)throws Exception{
++        try{JsonProtocol.success(ID,data);throw new AssertionError("oversized reply encoded");}
++        catch(ProtocolException expected){check(expected.getCode()==ErrorCode.RESPONSE_TOO_LARGE,"wrong code "+expected.getCode());}
++    }
++    static String publicEnvelope(String action,String payload){return "{\"v\":1,\"requestId\":\""+ID+"\",\"action\":\""+action+"\",\"payload\":"+payload+"}";}
++    static ProtocolException failure(String input)throws Exception{
++        try{JsonProtocol.decodeRequest(bytes(input));}catch(ProtocolException expected){return expected;}
++        throw new AssertionError("accepted invalid input");
++    }
+     public static void main(String[] args)throws Exception{
+         test("request roundtrip with Unicode",()->{
+             byte[] encoded=JsonProtocol.request(ID,Action.SEARCH_OFFERS,null,Map.of("mode","BUS","origin","Yaoundé","destination","Douala","date","2026-12-10","limit",5));
+@@ -81,6 +126,186 @@ public class ProtocolTests {
+             JsonProtocol.decodeRequest(bytes(envelope("ADMIN_ASSIGN_MANAGER","{\"userId\":\"user-1\",\"agencyId\":\"agency-1\"}")));
+             reject(envelope("ADMIN_ASSIGN_MANAGER","{\"userId\":\"user-1\",\"agencyId\":\"agency-1\",\"role\":\"ADMIN\"}"));
+         });
++        test("search trajets accepts the public payload without limit",()->{
++            JsonProtocol.decodeRequest(bytes(publicEnvelope("SEARCH_TRAJETS","{\"originCity\":\"Yaoundé\",\"destCity\":\"Douala\"}")));
++            JsonProtocol.decodeRequest(bytes(publicEnvelope("SEARCH_TRAJETS","{\"originCity\":\"Yaoundé\",\"destCity\":\"Douala\",\"date\":\"2026-12-10\",\"cursor\":null,\"limit\":10}")));
++            check(!JsonProtocol.requiresSession(Action.SEARCH_TRAJETS),"SEARCH_TRAJETS must stay public");
++        });
++        test("search trajets rejects offer fields and undeclared keys",()->{
++            reject(publicEnvelope("SEARCH_TRAJETS","{\"originCity\":\"Yaoundé\",\"destCity\":\"Douala\",\"mode\":\"BUS\"}"));
++            reject(publicEnvelope("SEARCH_TRAJETS","{\"origin\":\"Yaoundé\",\"destination\":\"Douala\"}"));
++            reject(publicEnvelope("SEARCH_TRAJETS","{\"originCity\":\"Yaoundé\"}"));
++            reject(publicEnvelope("SEARCH_TRAJETS","{\"originCity\":\"Yaoundé\",\"destCity\":\"Douala\",\"limit\":11}"));
++        });
++        test("search departs is public and scoped to one agency",()->{
++            JsonProtocol.decodeRequest(bytes(publicEnvelope("SEARCH_DEPARTS","{\"agencyId\":\"agency-1\",\"date\":\"2026-12-10\",\"limit\":5}")));
++            check(!JsonProtocol.requiresSession(Action.SEARCH_DEPARTS),"SEARCH_DEPARTS must stay public");
++            reject(publicEnvelope("SEARCH_DEPARTS","{}"));
++            reject(publicEnvelope("SEARCH_DEPARTS","{\"agencyId\":\"-bad\"}"));
++        });
++        test("list departs is private while search departs is public",()->{
++            check(JsonProtocol.requiresSession(Action.LIST_DEPARTS),"LIST_DEPARTS must require a session");
++            check(!JsonProtocol.requiresSession(Action.SEARCH_DEPARTS),"SEARCH_DEPARTS must stay public");
++            ProtocolException anonymous=failure(publicEnvelope("LIST_DEPARTS","{\"agencyId\":\"agency-1\"}"));
++            check(anonymous.getCode()==ErrorCode.UNAUTHENTICATED,"wrong code "+anonymous.getCode());
++            check(!anonymous.getMessage().contains("agency-1"),"payload leaked in error");
++            JsonProtocol.decodeRequest(bytes(envelope("LIST_DEPARTS","{\"agencyId\":\"agency-1\",\"cursor\":null,\"limit\":10}")));
++        });
++        test("get depart requires exactly one departure identifier",()->{
++            check(!JsonProtocol.requiresSession(Action.GET_DEPART),"GET_DEPART must stay public");
++            JsonProtocol.decodeRequest(bytes(publicEnvelope("GET_DEPART","{\"departureId\":\"d3f1c2a4-8b1e-4f6a-9c2d-1e5b7a9c0d31\"}")));
++            reject(publicEnvelope("GET_DEPART","{}"));
++            reject(publicEnvelope("GET_DEPART","{\"departureId\":\"\"}"));
++            reject(publicEnvelope("GET_DEPART","{\"departureId\":\"dep 1\"}"));
++            reject(publicEnvelope("GET_DEPART","{\"departureId\":\"dep-1\",\"agencyId\":\"agency-1\"}"));
++        });
++        test("admin create depart accepts an exact date and clock",()->{
++            String valid=envelope("ADMIN_CREATE_DEPART","{\"agencyId\":\"agency-1\",\"trajetId\":\"trajet-1\",\"service\":\"BUS\",\"date\":\"2026-12-10\",\"time\":\"07:30:00\",\"capacity\":70}");
++            JsonProtocol.decodeRequest(bytes(valid));
++            reject(valid.replace("07:30:00","7:30:00"));reject(valid.replace("07:30:00","07:30"));
++            reject(valid.replace("07:30:00","07:30:00.5"));reject(valid.replace("07:30:00","07:30:60"));
++            reject(valid.replace("07:30:00","24:00:00"));reject(valid.replace("07:30:00","07:60:00"));
++            reject(valid.replace("07:30:00","073000"));reject(valid.replace("07:30:00","07:30:00Z"));
++            reject(valid.replace("2026-12-10","2026-02-30"));reject(valid.replace("\"capacity\":70","\"capacity\":0"));
++            reject(valid.replace("\"service\":\"BUS\"","\"service\":\"BOAT\""));reject(valid.replace("\"trajetId\":\"trajet-1\",",""));
++        });
++        test("admin update depart needs one real change",()->{
++            reject(envelope("ADMIN_UPDATE_DEPART","{\"departureId\":\"dep-1\"}"));
++            JsonProtocol.decodeRequest(bytes(envelope("ADMIN_UPDATE_DEPART","{\"departureId\":\"dep-1\",\"time\":\"18:45:00\"}")));
++            JsonProtocol.decodeRequest(bytes(envelope("ADMIN_UPDATE_DEPART","{\"departureId\":\"dep-1\",\"date\":\"2027-01-05\",\"capacity\":90}")));
++            reject(envelope("ADMIN_UPDATE_DEPART","{\"departureId\":\"dep-1\",\"service\":\"BUS\"}"));
++            reject(envelope("ADMIN_UPDATE_DEPART","{\"departureId\":\"dep-1\",\"time\":\"18:45\"}"));
++        });
++        test("create booking v2 requires departure and tariff",()->{
++            JsonProtocol.decodeRequest(bytes(envelope("CREATE_BOOKING","{\"departureId\":\"dep-1\",\"tarifId\":\"tarif-1\"}")));
++            reject(envelope("CREATE_BOOKING","{\"offerId\":\"offer-1\"}"));
++            reject(envelope("CREATE_BOOKING","{\"departureId\":\"dep-1\"}"));
++            reject(envelope("CREATE_BOOKING","{\"tarifId\":\"tarif-1\"}"));
++            reject(envelope("CREATE_BOOKING","{\"departureId\":\"dep-1\",\"tarifId\":\"tarif-1\",\"priceXaf\":6000}"));
++        });
++        test("request id authority stays in the envelope",()->{
++            String payload="{\"departureId\":\"dep-1\",\"tarifId\":\"tarif-1\",\"requestId\":\""+ID+"\"}";
++            reject(envelope("CREATE_BOOKING",payload));
++            reject("{\"v\":1,\"action\":\"CREATE_BOOKING\",\"sessionToken\":\""+TOKEN+"\",\"payload\":{\"departureId\":\"dep-1\",\"tarifId\":\"tarif-1\"}}");
++            Request request=JsonProtocol.decodeRequest(bytes(envelope("CREATE_BOOKING","{\"departureId\":\"dep-1\",\"tarifId\":\"tarif-1\"}")));
++            check(request.getId().equals(ID)&&!request.getPayload().containsKey("requestId"),"envelope id only");
++        });
++        test("booking payload refuses a client price or departure time",()->{
++            reject(envelope("CREATE_BOOKING","{\"departureId\":\"dep-1\",\"tarifId\":\"tarif-1\",\"priceXaf\":1000}"));
++            reject(envelope("CREATE_BOOKING","{\"departureId\":\"dep-1\",\"tarifId\":\"tarif-1\",\"departureAt\":\"2026-12-10T07:30:00Z\"}"));
++        });
++        test("departure tariff and trajet identifiers are bounded",()->{
++            JsonProtocol.decodeRequest(bytes(publicEnvelope("GET_DEPART","{\"departureId\":\""+"a".repeat(64)+"\"}")));
++            reject(publicEnvelope("GET_DEPART","{\"departureId\":\""+"a".repeat(65)+"\"}"));
++            reject(envelope("CREATE_BOOKING","{\"departureId\":\"dep-1\",\"tarifId\":\"_bad\"}"));
++            reject(envelope("ADMIN_CREATE_DEPART","{\"agencyId\":\"agency-1\",\"trajetId\":\"a b\",\"service\":\"BUS\",\"date\":\"2026-12-10\",\"time\":\"07:30:00\",\"capacity\":70}"));
++        });
++        test("new payloads reject undeclared keys",()->{
++            reject(envelope("ADMIN_UPDATE_DEPART","{\"departureId\":\"dep-1\",\"agencyId\":\"agency-1\"}"));
++            reject(envelope("LIST_DEPARTS","{\"agencyId\":\"agency-1\",\"status\":\"OPEN\"}"));
++            reject(envelope("SEARCH_DEPARTS","{\"agencyId\":\"agency-1\",\"originCity\":\"Yaoundé\"}"));
++            reject(envelope("ADMIN_CREATE_DEPART","{\"agencyId\":\"agency-1\",\"trajetId\":\"t1\",\"service\":\"BUS\",\"date\":\"2026-12-10\",\"time\":\"07:30:00\",\"capacity\":70,\"placesDispo\":70}"));
++        });
++        test("ten full search rows can never fit one reply",()->tooLarge(page(10,false,null)));
++        test("two full search rows fit and a third does not",()->{
++            int two=replySize(page(2,false,null));check(two>800&&two<=1200,"two rows measured "+two);
++            tooLarge(page(3,false,null));
++        });
++        test("long values shrink a page to one row",()->{
++            check(replySize(page(1,true,null))<=1200,"one long row must fit");
++            tooLarge(page(2,true,null));
++        });
++        test("a cursor of eighty characters is counted in the budget",()->{
++            String cursor="A".repeat(80);
++            check(cursor.length()==80,"cursor fixture length");
++            check(replySize(page(2,false,cursor))<=1200,"two rows with a full cursor fit");
++            tooLarge(page(3,false,cursor));
++        });
++        test("get depart keeps four tariffs in one reply",()->{
++            List<Object> tariffs=new ArrayList<>();String[] categories={"STANDARD","VIP","AFFAIRE","TOURISTE"};
++            for(int i=0;i<categories.length;i++){
++                Map<String,Object> tariff=new LinkedHashMap<>();tariff.put("tarifId","tarif-"+i);tariff.put("category",categories[i]);
++                tariff.put("priceXaf",6000+i*5000);tariff.put("remainingSeats",20);tariffs.add(tariff);
++            }
++            Map<String,Object> departure=new LinkedHashMap<>(row("dep-1",0,false));
++            departure.remove("tarifId");departure.put("capacity",70);departure.put("status","OPEN");departure.put("tariffs",tariffs);
++            int bytes=replySize(Map.of("departure",departure));check(bytes<=1200,"departure detail measured "+bytes);
++            Response decoded=JsonProtocol.decodeResponse(JsonProtocol.success(ID,Map.of("departure",departure)));
++            check(((List<?>)((Map<?,?>)decoded.getBody().get("departure")).get("tariffs")).size()==4,"detail tariffs");
++        });
++        test("both tariffs of one departure share one page in order",()->{
++            Map<String,Object> group=tariffGroup("d3f1c2a4-8b1e-4f6a-9c2d-1e5b7a9c0d31",2,false);
++            Response decoded=JsonProtocol.decodeResponse(JsonProtocol.success(ID,group));
++            List<?> items=(List<?>)decoded.getBody().get("items");
++            Map<?,?> first=(Map<?,?>)items.get(0),second=(Map<?,?>)items.get(1);
++            check(first.get("departureId").equals(second.get("departureId")),"group split");
++            check(!first.get("tarifId").equals(second.get("tarifId")),"duplicate tariff");
++            check(((Number)second.get("priceXaf")).longValue()==6001,"order lost");
++        });
++        test("three tariffs of one departure exceed the reply budget",()->tooLarge(tariffGroup("d3f1c2a4-8b1e-4f6a-9c2d-1e5b7a9c0d31",3,false)));
++        test("four tariffs split at pair boundaries keep every pair in order",()->{
++            // Representation invariant only: a split in two pages can carry all four pairs of one
++            // departure without duplicate or loss. It does not test any server or cursor implementation.
++            String departureId="d3f1c2a4-8b1e-4f6a-9c2d-1e5b7a9c0d31";
++            List<Object> items=rows(departureId,4,false);
++            Map<String,Object> firstPage=page(new ArrayList<>(items.subList(0,2)),"A".repeat(80));
++            Map<String,Object> secondPage=page(new ArrayList<>(items.subList(2,4)),null);
++            check(replySize(firstPage)<=1200&&replySize(secondPage)<=1200,"one split page exceeds the budget");
++            List<String> pairs=new ArrayList<>();
++            for(Map<String,Object> pageData:List.of(firstPage,secondPage)){
++                Response decoded=JsonProtocol.decodeResponse(JsonProtocol.success(ID,pageData));
++                for(Object entry:(List<?>)decoded.getBody().get("items")){
++                    Map<?,?> pair=(Map<?,?>)entry;
++                    pairs.add(pair.get("departureId")+"|"+pair.get("tarifId"));
++                }
++            }
++            List<String> expected=new ArrayList<>();
++            for(int i=0;i<4;i++)expected.add(departureId+"|7a2b9c10-4d5e-4f60-8a7b-2c3d4e5f6a7"+i);
++            check(pairs.equals(expected),"split lost, duplicated or reordered a pair: "+pairs);
++        });
++        test("null is refused everywhere except cursor and a public token",()->{
++            reject(envelope("CREATE_BOOKING","{\"departureId\":null,\"tarifId\":\"tarif-1\"}"));
++            reject(envelope("CREATE_BOOKING","{\"departureId\":\"dep-1\",\"tarifId\":null}"));
++            reject(envelope("SEARCH_TRAJETS","{\"originCity\":\"Yaoundé\",\"destCity\":\"Douala\",\"date\":null}"));
++            reject(envelope("SEARCH_DEPARTS","{\"agencyId\":\"agency-1\",\"limit\":null}"));
++            reject(envelope("ADMIN_CREATE_DEPART","{\"agencyId\":\"agency-1\",\"trajetId\":\"t1\",\"service\":\"BUS\",\"date\":\"2026-12-10\",\"time\":\"07:30:00\",\"capacity\":null}"));
++            reject(envelope("PING","null"));
++            JsonProtocol.decodeRequest(bytes(envelope("SEARCH_DEPARTS","{\"agencyId\":\"agency-1\",\"cursor\":null}")));
++            JsonProtocol.decodeRequest(bytes(publicEnvelope("PING","{}")));
++            ProtocolException anonymous=failure(publicEnvelope("LIST_DEPARTS","{\"agencyId\":\"agency-1\"}"));
++            check(anonymous.getCode()==ErrorCode.UNAUTHENTICATED,"private action without token "+anonymous.getCode());
++        });
++        test("documented bounds reject capacity cursor and city overflow",()->{
++            String create=envelope("ADMIN_CREATE_DEPART","{\"agencyId\":\"agency-1\",\"trajetId\":\"t1\",\"service\":\"BUS\",\"date\":\"2026-12-10\",\"time\":\"07:30:00\",\"capacity\":500}");
++            JsonProtocol.decodeRequest(bytes(create));
++            reject(create.replace("\"capacity\":500","\"capacity\":501"));
++            String listing=envelope("LIST_DEPARTS","{\"agencyId\":\"agency-1\",\"cursor\":\"A\"}");
++            JsonProtocol.decodeRequest(bytes(listing));
++            reject(listing.replace("\"cursor\":\"A\"","\"cursor\":\""+"A".repeat(81)+"\""));
++            String search=publicEnvelope("SEARCH_TRAJETS","{\"originCity\":\""+"a".repeat(80)+"\",\"destCity\":\"Douala\"}");
++            JsonProtocol.decodeRequest(bytes(search));
++            reject(search.replace("a".repeat(80),"a".repeat(81)));
++            reject(envelope("CREATE_BOOKING","{\"departureId\":\"dep-1\",\"tarifId\":\""+"a".repeat(65)+"\"}"));
++            reject(envelope("CREATE_BOOKING","{\"departureId\":\""+"a".repeat(65)+"\",\"tarifId\":\"t1\"}"));
++        });
++        test("documented request examples decode with the real codec",()->{
++            Path file=Path.of("protocol/request-examples.json");
++            if(!Files.exists(file))file=Path.of("request-examples.json");
++            check(Files.exists(file),"request-examples.json introuvable depuis "+Path.of("").toAbsolutePath());
++            List<String> actions=new ArrayList<>();
++            JsonFactory factory=new JsonFactory();
++            try(JsonParser array=factory.createParser(file.toFile())){
++                if(array.nextToken()!=JsonToken.START_ARRAY)throw new AssertionError("examples must be a JSON array");
++                while(array.nextToken()==JsonToken.START_OBJECT){
++                    ByteArrayOutputStream buffer=new ByteArrayOutputStream();
++                    try(JsonGenerator generator=factory.createGenerator(buffer)){generator.copyCurrentStructure(array);}
++                    actions.add(JsonProtocol.decodeRequest(buffer.toByteArray()).getAction().name());
++                }
++            }
++            check(actions.size()>=8,"example count "+actions.size());
++            for(Action action:List.of(Action.SEARCH_TRAJETS,Action.SEARCH_DEPARTS,Action.GET_DEPART,Action.CREATE_BOOKING,Action.LIST_DEPARTS,Action.ADMIN_CREATE_DEPART,Action.ADMIN_UPDATE_DEPART))
++                check(actions.contains(action.name()),"missing example for "+action);
++        });
+         System.out.println("ALL PASS: "+passed+" JSON protocol scenarios");
+     }
+ }
+diff --git a/scripts/verify_all.py b/scripts/verify_all.py
+index a0fd057..8f8afcf 100644
+--- a/scripts/verify_all.py
++++ b/scripts/verify_all.py
+@@ -1,14 +1,38 @@
+ #!/usr/bin/env python3
+-"""One cross-platform command for all independent Java security checks."""
++"""One cross-platform command for all independent Java security checks.
++
++Scenario totals are counted from the "ALL PASS: N <suite>" line printed by each
++suite, instead of being hardcoded. A suite that runs twice aborts the command,
++so the final total can never count the same scenarios twice.
++"""
+ from pathlib import Path
++import re
+ import shutil
+ import subprocess
+ import sys
+ 
+ ROOT = Path(__file__).resolve().parents[1]
++SUITES = {}
++GUARD_TESTS = []
++
+ 
+ def run(*command, timeout=180):
+-    subprocess.run(list(map(str, command)), cwd=ROOT, check=True, timeout=timeout)
++    result = subprocess.run(list(map(str, command)), cwd=ROOT, timeout=timeout,
++                            capture_output=True, text=True)
++    if result.stdout:
++        print(result.stdout, end='')
++    if result.stderr:
++        print(result.stderr, end='', file=sys.stderr)
++    result.check_returncode()
++    for count, label in re.findall(r'^ALL PASS: (\d+) (.+)$', result.stdout, re.M):
++        if label in SUITES:
++            raise SystemExit('Suite reported twice, refusing to double count: ' + label)
++        SUITES[label] = int(count)
++    ran = re.search(r'^Ran (\d+) tests?', result.stderr, re.M)
++    if ran:
++        GUARD_TESTS.append(int(ran.group(1)))
++    return result
++
+ 
+ def main():
+     run(sys.executable, ROOT / 'scripts/test_security_guard.py')
+@@ -22,9 +46,15 @@ def main():
+     run(javac, '--release', '17', '-encoding', 'UTF-8', '-d', build, *sources)
+     for suite in ['cm.allgo.NetworkSecurityTests', 'cm.allgo.SecurityComponentsTests']:
+         run(java, '-cp', build, suite)
++    # Also runs the DTLS suite and the two protocol suites, once each.
+     run(sys.executable, ROOT / 'protocol/scripts/test.py', timeout=360)
+-    print('PASS independent security checks: 76 Java scenarios and 6 guard tests')
++    for label, count in SUITES.items():
++        print(f'  {label}: {count}')
++    total = sum(SUITES.values())
++    print(f'PASS independent security checks: {total} Java scenarios in {len(SUITES)} suites '
++          f'and {sum(GUARD_TESTS)} guard tests')
+     print('Android, PostgreSQL, reservation transactions and multi-client server are NOT validated by this command.')
+ 
++
+ if __name__ == '__main__':
+     main()

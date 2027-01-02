@@ -131,6 +131,32 @@ public final class ApiClient {
         send("CANCEL_BOOKING", payload, callback);
     }
 
+    /** Historique paginé du voyageur connecté (M1-S5). */
+    public void listMyBookings(String cursor, int limit, Callback callback) {
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("cursor",
+                    cursor == null || cursor.isEmpty() ? JSONObject.NULL : cursor);
+            payload.put("limit", limit);
+        } catch (JSONException e) {
+            deliver(callback, ApiResult.invalidResponse("payload d'historique"));
+            return;
+        }
+        send("LIST_MY_BOOKINGS", payload, callback);
+    }
+
+    /** Reçu de réservation émis par le serveur (M1-S5). */
+    public void getBookingReceipt(String bookingId, Callback callback) {
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("bookingId", bookingId == null ? "" : bookingId);
+        } catch (JSONException e) {
+            deliver(callback, ApiResult.invalidResponse("identifiant de réservation"));
+            return;
+        }
+        send("GET_BOOKING_RECEIPT", payload, callback);
+    }
+
     /** Liste paginée des réservations (F08/M06) ; le serveur vérifie le rôle admin. */
     public void adminListBookings(String cursor, int limit, Callback callback) {
         JSONObject payload = new JSONObject();
